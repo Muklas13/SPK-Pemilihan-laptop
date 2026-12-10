@@ -1,6 +1,6 @@
 import { Link } from 'react-router-dom'
 import type { Laptop, Snapshot } from '../../types/api'
-import { CODES, CRITERIA_META, cell, laptopName } from '../../lib/formatters'
+import { CODES, CRITERIA_META, cell, laptopName, specSummary } from '../../lib/formatters'
 
 export default function CalculationDetail({ snap, laptop, laptopId }: { snap: Snapshot; laptop?: Laptop; laptopId: string }) {
   const item = snap.items.find((i) => String(i.laptopId) === laptopId)
@@ -15,6 +15,7 @@ export default function CalculationDetail({ snap, laptop, laptopId }: { snap: Sn
           <span className="pill">Peringkat {item.rank}</span><span className="pill">Skor {item.scoreDisplay}</span>
           <span className="pill">Profil: {snap.profileName} v{snap.profileVersion}</span><span className="pill">Konversi {snap.conversionVersion}</span>
         </div>
+        {laptop && <p className="mt-3 text-mist/80">{specSummary(laptop)} · <Link className="underline" to={`/laptop/${laptop.id}`}>Lihat spesifikasi lengkap</Link></p>}
         <ul className="mt-3 text-sm text-mist/70">
           {laptop?.sources.map((s, k) => <li key={k}>Sumber {s.kind}: {s.url} · diambil {s.collectedAt}</li>)}
         </ul>

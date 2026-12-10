@@ -2,7 +2,7 @@
 // Laptop, kriteria, dan auth sudah disesuaikan dengan route Fadil (branch feat/be-db-auth-master).
 // Profil dan rekomendasi (Saka) masih ASUMSI sampai route-nya ada.
 import mock from '../data/mockLdss.json'
-import type { AhpResult, Criterion, DashboardSummary, Laptop, LaptopInput, PairInput, Profile, Snapshot } from '../types/api'
+import type { AhpResult, Criterion, DashboardSummary, Laptop, LaptopInput, PairInput, Profile, ProfileVersion, Snapshot } from '../types/api'
 import { calculateAHP, calculateSAW } from './mockEngine'
 import { fromApiCriterion, fromApiLaptop, toApiColumns, toApiCriterion, toApiSources, type ApiCriterion, type ApiLaptop } from './adapters'
 
@@ -33,6 +33,10 @@ let laptops = mock.laptops as Laptop[]
 let criteria = mock.criteria as Criterion[]
 let profilePairs = mock.profile.pairs as PairInput[]
 let profileVersion = 1
+let profileVersions: ProfileVersion[] = (() => { const r = calculateAHP(profilePairs); return [{ id: 1, version: 1, ci: r.ci, cr: r.cr, active: true, createdAt: '2026-12-08', pairs: profilePairs }] })()
+const realProfileId = async () => { // ASUMSI: GET /api/profiles mengembalikan array profil aktif
+  const p = await http<Profile[]>('/api/profiles'); if (!p.length) throw new ApiError(404, 'Belum ada profil.'); return p[0].id
+}
 const snapshots = new Map<string, Snapshot>()
 const SESSION_KEY = 'ldss_admin'
 
@@ -113,16 +117,25 @@ export const api = {
     }
     criteria = next; return delay(undefined)
   },
-  async getActivePairs(): Promise<PairInput[]> { return delay(profilePairs) }, // ASUMSI: dari GET /api/profiles (versi aktif)
+  async getProfileVersions(): Promise<ProfileVersion[]> { // ASUMSI: GET /api/profiles/{id}/versions -> { versions } atau array
+    if (!USE_MOCK) { const r = await http<{ versions?: ProfileVersion[] } | ProfileVersion[]>(`/api/profiles/${await realProfileId()}/versions`); return Array.isArray(r) ? r : r.versions ?? [] }
+    return delay([...profileVersions].sort((a, b) => b.version - a.version))
+  },
+  async getActivePairs(): Promise<PairInput[]> { // dipakai sebagai nilai awal form; bila API tidak mengirim pasangan, pakai fixture
+    const active = (await api.getProfileVersions()).find((v) => v.active)
+    return active?.pairs ?? (mock.profile.pairs as PairInput[])
+  },
   async calculateProfile(pairs: PairInput[]): Promise<AhpResult> { // hitung tanpa aktivasi
     // ASUMSI: POST /api/profiles/{id}/versions { pairs, activate:false } -> AhpResult
-    if (!USE_MOCK) return http(`/api/profiles/${mock.profile.id}/versions`, { method: 'POST', body: JSON.stringify({ pairs, activate: false }) })
+    if (!USE_MOCK) return http(`/api/profiles/${await realProfileId()}/versions`, { method: 'POST', body: JSON.stringify({ pairs, activate: false }) })
     return delay(calculateAHP(pairs))
   },
   async activateProfile(pairs: PairInput[]): Promise<AhpResult> {
-    if (!USE_MOCK) return http(`/api/profiles/${mock.profile.id}/versions`, { method: 'POST', body: JSON.stringify({ pairs, activate: true }) })
+    if (!USE_MOCK) return http(`/api/profiles/${await realProfileId()}/versions`, { method: 'POST', body: JSON.stringify({ pairs, activate: true }) })
     const r = calculateAHP(pairs)
     if (!r.isValid) throw new ApiError(422, 'CR di atas 0,10. Profil tidak bisa diaktifkan.')
-    profilePairs = pairs; profileVersion += 1; return delay(r)
+    profilePairs = pairs; profileVersion += 1
+    profileVersions = [...profileVersions.map((v) => ({ ...v, active: false })), { id: profileVersion, version: profileVersion, ci: r.ci, cr: r.cr, active: true, createdAt: new Date().toISOString().slice(0, 10), pairs }]
+    return delay(r)
   },
 }
