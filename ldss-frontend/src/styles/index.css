@@ -1,0 +1,62 @@
+@import "tailwindcss";
+
+@theme {
+  --font-display: "Bricolage Grotesque", ui-sans-serif, system-ui, sans-serif;
+  --font-sans: "Figtree", ui-sans-serif, system-ui, sans-serif;
+  --color-ink: #0b1f21;
+  --color-deep: #123c3a;
+  --color-mist: #e8f1ee;
+  --color-amber: #f2b45c;
+  --color-coral: #ff8a6b;
+}
+
+:root { color-scheme: dark; }
+body {
+  font-family: var(--font-sans);
+  color: var(--color-mist);
+  min-height: 100vh;
+  background:
+    radial-gradient(900px 500px at 85% -10%, rgba(242,180,92,.18), transparent 60%),
+    radial-gradient(700px 500px at -10% 30%, rgba(60,160,140,.28), transparent 60%),
+    linear-gradient(160deg, #0b1f21 0%, #123c3a 100%);
+  background-attachment: fixed;
+}
+h1, h2, h3 { font-family: var(--font-display); letter-spacing: -0.01em; }
+
+/* Glassmorphism: navbar, hero, panel form, kartu ringkas */
+.glass {
+  background: rgba(255,255,255,.07);
+  backdrop-filter: blur(16px) saturate(140%);
+  -webkit-backdrop-filter: blur(16px) saturate(140%);
+  border: 1px solid rgba(255,255,255,.14);
+  border-radius: 1.25rem;
+}
+/* Neumorphism: tombol utama & pill */
+.neu {
+  background: #17504b; color: #fff; font-weight: 600; border-radius: .9rem; padding: .7rem 1.2rem;
+  box-shadow: 6px 6px 14px rgba(0,0,0,.35), -4px -4px 10px rgba(255,255,255,.06);
+  transition: box-shadow .15s, transform .15s;
+}
+.neu:hover { box-shadow: 3px 3px 8px rgba(0,0,0,.4), -2px -2px 6px rgba(255,255,255,.06); }
+.neu:active { box-shadow: inset 3px 3px 8px rgba(0,0,0,.4), inset -2px -2px 6px rgba(255,255,255,.05); }
+.neu:disabled { opacity: .45; cursor: not-allowed; }
+.neu-amber { background: var(--color-amber); color: var(--color-ink); }
+.pill {
+  display: inline-block; padding: .2rem .7rem; border-radius: 999px; font-size: .8rem;
+  background: #174541; box-shadow: inset 2px 2px 5px rgba(0,0,0,.35), inset -2px -2px 4px rgba(255,255,255,.05);
+}
+/* Tabel angka: sel solid & kontras tinggi (NFR-03) */
+.tbl-wrap { overflow-x: auto; border-radius: 1rem; border: 1px solid rgba(255,255,255,.14); }
+.tbl { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; min-width: 640px; }
+.tbl th { background: #0e2f2d; padding: .6rem .8rem; text-align: right; font-weight: 600; white-space: nowrap; }
+.tbl td { background: #f3f8f6; color: #0b1f21; padding: .55rem .8rem; text-align: right; border-top: 1px solid #cfe0db; }
+.tbl th:first-child, .tbl td:first-child { text-align: left; }
+.tbl tr.top td { background: #fff3da; font-weight: 600; }
+.field {
+  width: 100%; padding: .65rem .8rem; border-radius: .8rem; color: var(--color-mist);
+  background: rgba(0,0,0,.25); border: 1px solid rgba(255,255,255,.18);
+  box-shadow: inset 2px 2px 6px rgba(0,0,0,.35);
+}
+.field option { color: #0b1f21; }
+:focus-visible { outline: 2px solid var(--color-amber); outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
