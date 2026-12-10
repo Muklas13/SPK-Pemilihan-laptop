@@ -1,0 +1,7 @@
+{
+  "name": "ldss-backend",
+  "private": true,
+  "devDependencies": {
+    "vitest": "^5.1.2"
+  }
+}
