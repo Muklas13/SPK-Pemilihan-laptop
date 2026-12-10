@@ -11,11 +11,14 @@ npm run dev
   Login admin mock: `admin` / `admin123`. Data hilang saat refresh.
 - `VITE_USE_MOCK=false` (Hari 5): semua panggilan lewat `src/lib/apiClient.ts` ke `VITE_API_BASE_URL` (API Next.js). Hapus `mockEngine.ts` setelah integrasi.
 
-## Kontrak API yang perlu dikonfirmasi (Fadil & Saka)
-Bentuk response mengikuti `src/types/api.ts`. Yang saya ASUMSIKAN dan belum ada di Dokumen 03:
-1. `GET /api/laptops?all=1` untuk admin (termasuk laptop nonaktif).
-2. `POST /api/profiles/{id}/versions` body `{ pairs, activate }`; `activate:false` hanya menghitung (kembalian `AhpResult`).
-3. `POST /api/recommendations` mengembalikan `Snapshot` lengkap (termasuk `id`, juga saat `status: "NO_ALTERNATIVE"`).
-4. `GET /api/profiles` mengembalikan `[{ id, name, versionId, version, cr }]` untuk profil aktif.
-5. Cookie sesi dikirim dengan `credentials: 'include'`, jadi CORS harus `Access-Control-Allow-Credentials: true` dengan origin spesifik.
-6. Pesan error JSON berbentuk `{ "message": "..." }`.
+## Status kontrak API
+Sudah disesuaikan dengan route Fadil (branch `feat/be-db-auth-master`): `/api/auth/login|logout`, `/api/laptops` (+`?all=true`, `/[id]`), `/api/criteria`.
+Adapter snake_case <-> model FE ada di `src/lib/adapters.ts`. Pemetaan kriteria: C1 price, C2 ram_gb, C3 cpu_score, C4 storage_gb, C5 gpu_score, C6 battery_wh.
+
+Masih ASUMSI (menunggu route Saka, belum ada di repo):
+1. `GET /api/profiles` -> `[{ id, name, versionId, version, cr }]` dan versi aktif beserta 15 pasangan (untuk form UI-10).
+2. `POST /api/profiles/{id}/versions` body `{ pairs, activate }`; `activate:false` hanya menghitung.
+3. `POST /api/recommendations` -> `Snapshot` lengkap (ada `id`, juga saat `NO_ALTERNATIVE`); `GET /api/recommendations/{id}`.
+4. Error JSON memakai kunci `error` (FE membaca `error`, lalu `message`).
+
+Belum ada di backend: `GET /api/dashboard/summary` (FE sementara menghitung jumlah laptop aktif dari katalog).
