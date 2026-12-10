@@ -1,0 +1,61 @@
+import { useEffect, useState } from 'react'
+import { api } from '../../lib/apiClient'
+import { useAsync } from '../../lib/useAsync'
+import type { AhpResult, PairInput } from '../../types/api'
+import { CODES, CRITERIA_META } from '../../lib/formatters'
+
+// Skala Saaty: 1/9..1/2, 1, 2..9. Nilai kebalikan di sisi bawah matriks diisi otomatis (1/x).
+const SCALE = [...[9, 8, 7, 6, 5, 4, 3, 2].map((n) => ({ v: 1 / n, t: `1/${n}` })), { v: 1, t: '1' }, ...[2, 3, 4, 5, 6, 7, 8, 9].map((n) => ({ v: n, t: String(n) }))]
+const nearest = (x: number) => SCALE.reduce((b, s) => (Math.abs(s.v - x) < Math.abs(b.v - x) ? s : b)).v
+const frac = (x: number) => SCALE.find((s) => Math.abs(s.v - x) < 1e-9)?.t ?? x.toFixed(4)
+
+export default function AhpMatrixForm() {
+  const base = useAsync(() => api.getActivePairs())
+  const [pairs, setPairs] = useState<PairInput[]>([]); const [res, setRes] = useState<AhpResult | null>(null)
+  const [msg, setMsg] = useState(''); const [busy, setBusy] = useState(false)
+  useEffect(() => { if (base.data) setPairs(base.data) }, [base.data])
+  if (base.loading) return <p>Memuat profil…</p>
+  if (base.error) return <p role="alert" className="text-coral">{base.error}</p>
+  const set = (k: number, v: number) => { setPairs((p) => p.map((x, i) => (i === k ? { ...x, value: v } : x))); setRes(null); setMsg('') }
+  const valueOf = (i: number, j: number) => {
+    if (i === j) return 1
+    const p = pairs.find((x) => x.criterionI === CODES[Math.min(i, j)] && x.criterionJ === CODES[Math.max(i, j)])
+    return p ? (i < j ? p.value : 1 / p.value) : 1
+  }
+  const run = async (activate: boolean) => {
+    setBusy(true); setMsg('')
+    try { const r = activate ? await api.activateProfile(pairs) : await api.calculateProfile(pairs); setRes(r); if (activate) setMsg('Profil diaktifkan sebagai versi baru.') }
+    catch (e) { setMsg(e instanceof Error ? e.message : 'Perhitungan gagal.') } finally { setBusy(false) }
+  }
+  return (
+    <div className="space-y-6">
+      <section className="glass p-5 sm:p-7">
+        <h1 className="text-2xl font-bold">Profil &amp; pembobotan AHP</h1>
+        <p className="mt-2 text-mist/80">Isi 15 perbandingan: seberapa penting kriteria kiri dibanding kanan. Diagonal bernilai 1 dan nilai kebalikan terisi otomatis.</p>
+        <div className="mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          {pairs.map((p, k) => (
+            <label key={k} className="flex items-center gap-2 text-sm">
+              <span className="w-40">{CRITERIA_META[p.criterionI].name} vs {CRITERIA_META[p.criterionJ].name}</span>
+              <select className="field" value={nearest(p.value)} onChange={(e) => set(k, Number(e.target.value))}>{SCALE.map((s) => <option key={s.t} value={s.v}>{s.t}</option>)}</select>
+            </label>))}
+        </div>
+        <div className="mt-5 flex flex-wrap gap-3">
+          <button className="neu" disabled={busy} onClick={() => run(false)}>Hitung bobot &amp; CR</button>
+          <button className="neu neu-amber" disabled={busy || !res?.isValid} onClick={() => run(true)}>Aktifkan profil</button>
+        </div>
+        <p role="status" className="mt-3 text-sm">{msg}</p>
+      </section>
+      <div className="tbl-wrap"><table className="tbl">
+        <thead><tr><th>Kriteria</th>{CODES.map((c) => <th key={c}>{c}</th>)}{res && <th>Bobot</th>}</tr></thead>
+        <tbody>{CODES.map((c, i) => (<tr key={c}><td>{c} {CRITERIA_META[c].name}</td>
+          {CODES.map((_, j) => <td key={j}>{frac(valueOf(i, j))}</td>)}{res && <td>{res.weights[c].toFixed(6)}</td>}</tr>))}</tbody>
+      </table></div>
+      {res && (
+        <section className="glass p-5">
+          <div className="flex flex-wrap gap-2"><span className="pill">λmax {res.lambdaMax.toFixed(6)}</span><span className="pill">CI {res.ci.toFixed(6)}</span><span className="pill">CR {res.cr.toFixed(8)}</span></div>
+          <p role="status" className={`mt-3 ${res.isValid ? 'text-amber' : 'text-coral'}`}>
+            {res.isValid ? 'Konsisten (CR ≤ 0,10). Profil boleh diaktifkan.' : 'CR di atas 0,10. Revisi pasangan yang saling bertentangan; draf tetap tersimpan di form ini.'}</p>
+        </section>)}
+    </div>
+  )
+}
