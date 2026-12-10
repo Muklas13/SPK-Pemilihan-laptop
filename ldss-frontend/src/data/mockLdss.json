@@ -1,0 +1,406 @@
+{
+ "_catatan": "MOCK Hari 1-4. 12 laptop = fixture jurnal, BUKAN data operasional. Kode kriteria: C4=Storage, C5=GPU.",
+ "laptops": [
+  {
+   "id": "A1",
+   "brand": "ASUS",
+   "model": "ASUS Vivobook 14 M1405YA",
+   "sku": "FIX-A1",
+   "availability": "Fixture jurnal",
+   "active": true,
+   "values": {
+    "C1": 8599000,
+    "C2": 16,
+    "C3": 3,
+    "C4": 3,
+    "C5": 2,
+    "C6": 42
+   },
+   "sources": [
+    {
+     "kind": "spec",
+     "url": "Jurnal Sandrina & Lizar (2026), Tabel 8",
+     "collectedAt": "2026-05-01"
+    }
+   ]
+  },
+  {
+   "id": "A2",
+   "brand": "Acer",
+   "model": "Acer Aspire 5 A514-54",
+   "sku": "FIX-A2",
+   "availability": "Fixture jurnal",
+   "active": true,
+   "values": {
+    "C1": 8199000,
+    "C2": 8,
+    "C3": 3,
+    "C4": 3,
+    "C5": 3,
+    "C6": 48
+   },
+   "sources": [
+    {
+     "kind": "spec",
+     "url": "Jurnal Sandrina & Lizar (2026), Tabel 8",
+     "collectedAt": "2026-05-01"
+    }
+   ]
+  },
+  {
+   "id": "A3",
+   "brand": "Lenovo",
+   "model": "Lenovo IdeaPad Slim 3 14IAH8",
+   "sku": "FIX-A3",
+   "availability": "Fixture jurnal",
+   "active": true,
+   "values": {
+    "C1": 9299000,
+    "C2": 16,
+    "C3": 4,
+    "C4": 4,
+    "C5": 1,
+    "C6": 47
+   },
+   "sources": [
+    {
+     "kind": "spec",
+     "url": "Jurnal Sandrina & Lizar (2026), Tabel 8",
+     "collectedAt": "2026-05-01"
+    }
+   ]
+  },
+  {
+   "id": "A4",
+   "brand": "HP",
+   "model": "HP 14s-dq5127TU",
+   "sku": "FIX-A4",
+   "availability": "Fixture jurnal",
+   "active": true,
+   "values": {
+    "C1": 8799000,
+    "C2": 8,
+    "C3": 3,
+    "C4": 3,
+    "C5": 3,
+    "C6": 41
+   },
+   "sources": [
+    {
+     "kind": "spec",
+     "url": "Jurnal Sandrina & Lizar (2026), Tabel 8",
+     "collectedAt": "2026-05-01"
+    }
+   ]
+  },
+  {
+   "id": "A5",
+   "brand": "ASUS",
+   "model": "ASUS ExpertBook B1 B1402",
+   "sku": "FIX-A5",
+   "availability": "Fixture jurnal",
+   "active": true,
+   "values": {
+    "C1": 8299000,
+    "C2": 8,
+    "C3": 2,
+    "C4": 3,
+    "C5": 1,
+    "C6": 42
+   },
+   "sources": [
+    {
+     "kind": "spec",
+     "url": "Jurnal Sandrina & Lizar (2026), Tabel 8",
+     "collectedAt": "2026-05-01"
+    }
+   ]
+  },
+  {
+   "id": "A6",
+   "brand": "MSI",
+   "model": "MSI Modern 14 C12M",
+   "sku": "FIX-A6",
+   "availability": "Fixture jurnal",
+   "active": true,
+   "values": {
+    "C1": 10299000,
+    "C2": 32,
+    "C3": 3,
+    "C4": 3,
+    "C5": 3,
+    "C6": 39
+   },
+   "sources": [
+    {
+     "kind": "spec",
+     "url": "Jurnal Sandrina & Lizar (2026), Tabel 8",
+     "collectedAt": "2026-05-01"
+    }
+   ]
+  },
+  {
+   "id": "A7",
+   "brand": "Dell",
+   "model": "Dell Inspiron 14 5425",
+   "sku": "FIX-A7",
+   "availability": "Fixture jurnal",
+   "active": true,
+   "values": {
+    "C1": 10299000,
+    "C2": 16,
+    "C3": 3,
+    "C4": 4,
+    "C5": 3,
+    "C6": 54
+   },
+   "sources": [
+    {
+     "kind": "spec",
+     "url": "Jurnal Sandrina & Lizar (2026), Tabel 8",
+     "collectedAt": "2026-05-01"
+    }
+   ]
+  },
+  {
+   "id": "A8",
+   "brand": "Lenovo",
+   "model": "Lenovo V14 G4",
+   "sku": "FIX-A8",
+   "availability": "Fixture jurnal",
+   "active": true,
+   "values": {
+    "C1": 8499000,
+    "C2": 8,
+    "C3": 3,
+    "C4": 3,
+    "C5": 2,
+    "C6": 45
+   },
+   "sources": [
+    {
+     "kind": "spec",
+     "url": "Jurnal Sandrina & Lizar (2026), Tabel 8",
+     "collectedAt": "2026-05-01"
+    }
+   ]
+  },
+  {
+   "id": "A9",
+   "brand": "ASUS",
+   "model": "ASUS Vivobook Go 14",
+   "sku": "FIX-A9",
+   "availability": "Fixture jurnal",
+   "active": true,
+   "values": {
+    "C1": 8099000,
+    "C2": 8,
+    "C3": 3,
+    "C4": 3,
+    "C5": 2,
+    "C6": 42
+   },
+   "sources": [
+    {
+     "kind": "spec",
+     "url": "Jurnal Sandrina & Lizar (2026), Tabel 8",
+     "collectedAt": "2026-05-01"
+    }
+   ]
+  },
+  {
+   "id": "A10",
+   "brand": "Acer",
+   "model": "Acer Swift Go 14",
+   "sku": "FIX-A10",
+   "availability": "Fixture jurnal",
+   "active": true,
+   "values": {
+    "C1": 11999000,
+    "C2": 16,
+    "C3": 4,
+    "C4": 4,
+    "C5": 3,
+    "C6": 50
+   },
+   "sources": [
+    {
+     "kind": "spec",
+     "url": "Jurnal Sandrina & Lizar (2026), Tabel 8",
+     "collectedAt": "2026-05-01"
+    }
+   ]
+  },
+  {
+   "id": "A11",
+   "brand": "Lenovo",
+   "model": "Lenovo IdeaPad Flex 5",
+   "sku": "FIX-A11",
+   "availability": "Fixture jurnal",
+   "active": true,
+   "values": {
+    "C1": 10899000,
+    "C2": 32,
+    "C3": 4,
+    "C4": 3,
+    "C5": 3,
+    "C6": 52
+   },
+   "sources": [
+    {
+     "kind": "spec",
+     "url": "Jurnal Sandrina & Lizar (2026), Tabel 8",
+     "collectedAt": "2026-05-01"
+    }
+   ]
+  },
+  {
+   "id": "A12",
+   "brand": "HP",
+   "model": "HP Pavilion Aero 13",
+   "sku": "FIX-A12",
+   "availability": "Fixture jurnal",
+   "active": true,
+   "values": {
+    "C1": 11799000,
+    "C2": 16,
+    "C3": 5,
+    "C4": 4,
+    "C5": 4,
+    "C6": 43
+   },
+   "sources": [
+    {
+     "kind": "spec",
+     "url": "Jurnal Sandrina & Lizar (2026), Tabel 8",
+     "collectedAt": "2026-05-01"
+    }
+   ]
+  }
+ ],
+ "criteria": [
+  {
+   "code": "C1",
+   "name": "Harga",
+   "attribute": "cost",
+   "unit": "Rupiah",
+   "conversionVersion": "v1.0"
+  },
+  {
+   "code": "C2",
+   "name": "RAM",
+   "attribute": "benefit",
+   "unit": "GB",
+   "conversionVersion": "v1.0"
+  },
+  {
+   "code": "C3",
+   "name": "Prosesor",
+   "attribute": "benefit",
+   "unit": "Skor",
+   "conversionVersion": "v1.0"
+  },
+  {
+   "code": "C4",
+   "name": "Storage",
+   "attribute": "benefit",
+   "unit": "Skor",
+   "conversionVersion": "v1.0"
+  },
+  {
+   "code": "C5",
+   "name": "GPU",
+   "attribute": "benefit",
+   "unit": "Skor",
+   "conversionVersion": "v1.0"
+  },
+  {
+   "code": "C6",
+   "name": "Baterai",
+   "attribute": "benefit",
+   "unit": "Wh",
+   "conversionVersion": "v1.0"
+  }
+ ],
+ "profile": {
+  "id": 1,
+  "name": "Mahasiswa Informatika (fixture audit)",
+  "pairs": [
+   {
+    "criterionI": "C1",
+    "criterionJ": "C2",
+    "value": 0.3333333333333333
+   },
+   {
+    "criterionI": "C1",
+    "criterionJ": "C3",
+    "value": 0.25
+   },
+   {
+    "criterionI": "C1",
+    "criterionJ": "C4",
+    "value": 2
+   },
+   {
+    "criterionI": "C1",
+    "criterionJ": "C5",
+    "value": 0.5
+   },
+   {
+    "criterionI": "C1",
+    "criterionJ": "C6",
+    "value": 2
+   },
+   {
+    "criterionI": "C2",
+    "criterionJ": "C3",
+    "value": 1
+   },
+   {
+    "criterionI": "C2",
+    "criterionJ": "C4",
+    "value": 4
+   },
+   {
+    "criterionI": "C2",
+    "criterionJ": "C5",
+    "value": 2
+   },
+   {
+    "criterionI": "C2",
+    "criterionJ": "C6",
+    "value": 3
+   },
+   {
+    "criterionI": "C3",
+    "criterionJ": "C4",
+    "value": 4
+   },
+   {
+    "criterionI": "C3",
+    "criterionJ": "C5",
+    "value": 2
+   },
+   {
+    "criterionI": "C3",
+    "criterionJ": "C6",
+    "value": 3
+   },
+   {
+    "criterionI": "C4",
+    "criterionJ": "C5",
+    "value": 0.3333333333333333
+   },
+   {
+    "criterionI": "C4",
+    "criterionJ": "C6",
+    "value": 1
+   },
+   {
+    "criterionI": "C5",
+    "criterionJ": "C6",
+    "value": 2
+   }
+  ]
+ }
+}
