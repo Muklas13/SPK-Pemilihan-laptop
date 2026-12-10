@@ -17,8 +17,18 @@ export interface ProfileRepository {
   listActiveProfiles(): Promise<ActiveProfile[]>;
   findProfileById(profileId: number): Promise<ProfileRecord | null>;
   createProfile(name: string): Promise<ProfileRecord>;
-  // Saving an active version must deactivate the prior active version atomically.
+  // Saving an active version must deactivate the prior active version first.
   saveProfileVersion(version: ProfileVersionDraft): Promise<void>;
+}
+
+export class ProfileValidationError extends Error {}
+
+export class ProfileNotFoundError extends Error {}
+
+export class ProfileVersionActivationError extends ProfileValidationError {
+  constructor(readonly result: AhpResult) {
+    super("An invalid or inconsistent profile cannot be activated");
+  }
 }
 
 const CR_LIMIT = 0.1;
@@ -62,7 +72,7 @@ export class ProfileService {
   async createProfile(name: string): Promise<ProfileRecord> {
     const normalizedName = name.trim();
     if (!normalizedName) {
-      throw new Error("Profile name is required");
+      throw new ProfileValidationError("Profile name is required");
     }
 
     return this.repository.createProfile(normalizedName);
@@ -74,13 +84,21 @@ export class ProfileService {
     activate: boolean,
   ): Promise<AhpResult> {
     if (!Number.isInteger(profileId) || profileId <= 0) {
-      throw new Error("A valid profile ID is required");
+      throw new ProfileValidationError("A valid profile ID is required");
     }
     if (!(await this.repository.findProfileById(profileId))) {
-      throw new Error(`Profile ${profileId} was not found`);
+      throw new ProfileNotFoundError(`Profile ${profileId} was not found`);
     }
 
-    const calculation = calculateAHP(pairs);
+    let calculation: AHPResult;
+    try {
+      calculation = calculateAHP(pairs);
+    } catch (error) {
+      if (error instanceof Error) {
+        throw new ProfileValidationError(error.message);
+      }
+      throw error;
+    }
     if (
       !Number.isFinite(calculation.lambdaMax) ||
       !Number.isFinite(calculation.ci) ||
@@ -91,7 +109,7 @@ export class ProfileService {
     toCriterionValues(calculation.weights);
 
     if (activate && (calculation.cr > CR_LIMIT || !calculation.isValid)) {
-      throw new Error("An invalid or inconsistent profile cannot be activated");
+      throw new ProfileVersionActivationError(toApiResult(calculation));
     }
 
     await this.repository.saveProfileVersion({

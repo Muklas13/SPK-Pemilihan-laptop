@@ -1,1 +1,25 @@
-{"name":"ldss-backend","version":"0.1.0","private":true,"scripts":{"test":"vitest run"},"devDependencies":{"vitest":"^5.1.2"}}
+{
+  "name": "ldss-backend",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@supabase/supabase-js": "^2.49.1",
+    "bcryptjs": "^2.4.3",
+    "next": "^16.1.6",
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0"
+  },
+  "devDependencies": {
+    "@types/bcryptjs": "^2.4.6",
+    "@types/node": "^22.10.0",
+    "@types/react": "^19.0.0",
+    "typescript": "^5.7.2",
+    "vitest": "^5.1.2"
+  }
+}

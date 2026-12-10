@@ -26,6 +26,14 @@ export interface SnapshotRepository {
   findSnapshotById(snapshotId: string): Promise<ResultSnapshotDetail | null>;
 }
 
+export class RecommendationValidationError extends Error {}
+
+export class ActiveProfileNotFoundError extends Error {}
+
+export class InvalidActiveProfileError extends Error {}
+
+export class SnapshotNotFoundError extends Error {}
+
 const CRITERIA = ["C1", "C2", "C3", "C4", "C5", "C6"] as const;
 const CR_LIMIT = 0.1;
 
@@ -45,7 +53,9 @@ export class DecisionService {
     profileId?: number,
   ): Promise<ResultSnapshotDetail> {
     if (!Number.isFinite(budget) || budget <= 0) {
-      throw new Error("Budget must be a finite positive number");
+      throw new RecommendationValidationError(
+        "Budget must be a finite positive number",
+      );
     }
 
     const activeProfiles = await this.profileRepository.listActiveProfiles();
@@ -53,14 +63,16 @@ export class DecisionService {
       ? activeProfiles[0]
       : activeProfiles.find((candidate) => candidate.id === profileId);
     if (!profile) {
-      throw new Error(
+      throw new ActiveProfileNotFoundError(
         profileId === undefined
           ? "No active profile is available"
           : `Active profile ${profileId} was not found`,
       );
     }
     if (!profile.isValid || !Number.isFinite(profile.cr) || profile.cr > CR_LIMIT) {
-      throw new Error("The selected profile is inactive or inconsistent");
+      throw new InvalidActiveProfileError(
+        "The selected profile is inactive or inconsistent",
+      );
     }
 
     const weights = toWeightArray(profile.weights);
@@ -98,12 +110,12 @@ export class DecisionService {
 
   async getSnapshotDetail(snapshotId: string): Promise<ResultSnapshotDetail> {
     if (!snapshotId.trim()) {
-      throw new Error("Snapshot ID is required");
+      throw new RecommendationValidationError("Snapshot ID is required");
     }
 
     const snapshot = await this.snapshotRepository.findSnapshotById(snapshotId);
     if (!snapshot) {
-      throw new Error(`Snapshot ${snapshotId} was not found`);
+      throw new SnapshotNotFoundError(`Snapshot ${snapshotId} was not found`);
     }
     return snapshot;
   }
