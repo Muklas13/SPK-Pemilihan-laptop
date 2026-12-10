@@ -20,12 +20,13 @@ export default function HeroCatalog({ laptops, picked, toggle }: { laptops: Lapt
         <p className="text-sm text-mist/70 mt-1 mb-4">Prosesor dan GPU memakai CPU Mark dan G3D Mark, Storage dalam GB SSD.{import.meta.env.VITE_USE_MOCK !== 'false' && ' Mode mock: ketiganya masih memakai skor konversi jurnal (1–5).'}</p>
         {laptops.length === 0 ? <p>Belum ada laptop aktif di katalog.</p> : (
           <div className="tbl-wrap"><table className="tbl">
-            <thead><tr><th>Laptop</th>{CODES.map((c) => <th key={c}>{CRITERIA_META[c].name}</th>)}<th>Sumber · tanggal</th><th>Pilih</th></tr></thead>
+            <thead><tr><th>Laptop</th>{CODES.map((c) => <th key={c}>{CRITERIA_META[c].name}</th>)}<th>Sumber · tanggal</th><th>Detail</th><th>Bandingkan</th></tr></thead>
             <tbody>{laptops.map((l) => (
               <tr key={l.id}>
                 <td>{laptopName(l)}{l.cpuModel && l.cpuModel !== '-' && <span className="block text-xs opacity-60">{l.cpuModel} · {l.gpuModel}</span>}</td>
                 {CODES.map((c) => <td key={c}>{cell(c, l.values[c])}</td>)}
                 <td>{l.sources[0] ? `${l.sources[0].url} · ${l.sources[0].collectedAt}` : '—'}</td>
+                <td><Link className="underline" to={`/laptop/${l.id}`}>Detail</Link></td>
                 <td><input type="checkbox" aria-label={`Bandingkan ${l.model}`} checked={picked.includes(String(l.id))} onChange={() => toggle(String(l.id))} /></td>
               </tr>))}</tbody>
           </table></div>)}

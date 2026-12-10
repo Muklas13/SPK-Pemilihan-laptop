@@ -22,3 +22,6 @@ Masih ASUMSI (menunggu route Saka, belum ada di repo):
 4. Error JSON memakai kunci `error` (FE membaca `error`, lalu `message`).
 
 Belum ada di backend: `GET /api/dashboard/summary` (FE sementara menghitung jumlah laptop aktif dari katalog).
+
+## Catatan UI-10 (riwayat versi)
+`GET /api/profiles/{id}/versions` diasumsikan mengembalikan `{ versions: [{ id, version, ci, cr, active, createdAt, pairs? }] }` (atau array langsung). Tombol "Muat ke form" hanya aktif bila `pairs` ikut dikirim.
