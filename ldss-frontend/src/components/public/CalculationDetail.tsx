@@ -1,6 +1,6 @@
 import { Link } from 'react-router-dom'
 import type { Laptop, Snapshot } from '../../types/api'
-import { CODES, CRITERIA_META, cell } from '../../lib/formatters'
+import { CODES, CRITERIA_META, cell, laptopName } from '../../lib/formatters'
 
 export default function CalculationDetail({ snap, laptop, laptopId }: { snap: Snapshot; laptop?: Laptop; laptopId: string }) {
   const item = snap.items.find((i) => String(i.laptopId) === laptopId)
@@ -10,7 +10,7 @@ export default function CalculationDetail({ snap, laptop, laptopId }: { snap: Sn
   return (
     <div className="space-y-6">
       <section className="glass p-5 sm:p-7">
-        <h1 className="text-3xl font-bold">{laptop?.model ?? item.model ?? laptopId}</h1>
+        <h1 className="text-3xl font-bold">{laptop ? laptopName(laptop) : item.model ?? laptopId}</h1>
         <div className="mt-3 flex flex-wrap gap-2">
           <span className="pill">Peringkat {item.rank}</span><span className="pill">Skor {item.scoreDisplay}</span>
           <span className="pill">Profil: {snap.profileName} v{snap.profileVersion}</span><span className="pill">Konversi {snap.conversionVersion}</span>

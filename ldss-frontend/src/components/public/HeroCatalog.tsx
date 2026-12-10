@@ -1,5 +1,5 @@
 import type { Laptop } from '../../types/api'
-import { CODES, CRITERIA_META, cell } from '../../lib/formatters'
+import { CODES, CRITERIA_META, cell, laptopName } from '../../lib/formatters'
 import { Link } from 'react-router-dom'
 
 export default function HeroCatalog({ laptops, picked, toggle }: { laptops: Laptop[]; picked: string[]; toggle: (id: string) => void }) {
@@ -17,13 +17,13 @@ export default function HeroCatalog({ laptops, picked, toggle }: { laptops: Lapt
       </section>
       <section className="glass p-5 sm:p-7">
         <h2 className="text-2xl font-bold">Katalog laptop aktif</h2>
-        <p className="text-sm text-mist/70 mt-1 mb-4">Skor Prosesor, Storage, dan GPU memakai skala konversi yang berlaku saat ini.</p>
+        <p className="text-sm text-mist/70 mt-1 mb-4">Prosesor dan GPU memakai CPU Mark dan G3D Mark, Storage dalam GB SSD.{import.meta.env.VITE_USE_MOCK !== 'false' && ' Mode mock: ketiganya masih memakai skor konversi jurnal (1–5).'}</p>
         {laptops.length === 0 ? <p>Belum ada laptop aktif di katalog.</p> : (
           <div className="tbl-wrap"><table className="tbl">
             <thead><tr><th>Laptop</th>{CODES.map((c) => <th key={c}>{CRITERIA_META[c].name}</th>)}<th>Sumber · tanggal</th><th>Pilih</th></tr></thead>
             <tbody>{laptops.map((l) => (
               <tr key={l.id}>
-                <td>{l.model}</td>
+                <td>{laptopName(l)}{l.cpuModel && l.cpuModel !== '-' && <span className="block text-xs opacity-60">{l.cpuModel} · {l.gpuModel}</span>}</td>
                 {CODES.map((c) => <td key={c}>{cell(c, l.values[c])}</td>)}
                 <td>{l.sources[0] ? `${l.sources[0].url} · ${l.sources[0].collectedAt}` : '—'}</td>
                 <td><input type="checkbox" aria-label={`Bandingkan ${l.model}`} checked={picked.includes(String(l.id))} onChange={() => toggle(String(l.id))} /></td>

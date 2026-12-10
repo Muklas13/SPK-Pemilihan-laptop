@@ -7,7 +7,8 @@ export default function RecommendationForm({ profiles, busy, serverError, onSubm
   const [profileId, setProfileId] = useState<number>(profiles[0]?.id ?? 0)
   const [err, setErr] = useState('')
   const submit = () => {
-    const n = Number(budget.replace(/\D/g, ''))
+    const clean = budget.replace(/[.\s]/g, '')
+    const n = /^\d+$/.test(clean) ? Number(clean) : 0
     if (!n) return setErr('Isi anggaran dengan angka Rupiah lebih dari 0, misalnya 10000000.')
     if (!profiles.length) return setErr('Belum ada profil aktif. Hubungi admin.')
     setErr(''); onSubmit(n, profileId || profiles[0].id)

@@ -2,9 +2,13 @@ import type { CriterionCode } from '../types/api'
 export const CODES: CriterionCode[] = ['C1', 'C2', 'C3', 'C4', 'C5', 'C6']
 export const CRITERIA_META: Record<CriterionCode, { name: string; attr: 'cost' | 'benefit'; unit: string }> = {
   C1: { name: 'Harga', attr: 'cost', unit: 'Rp' }, C2: { name: 'RAM', attr: 'benefit', unit: 'GB' },
-  C3: { name: 'Prosesor', attr: 'benefit', unit: 'skor' }, C4: { name: 'Storage', attr: 'benefit', unit: 'skor' },
-  C5: { name: 'GPU', attr: 'benefit', unit: 'skor' }, C6: { name: 'Baterai', attr: 'benefit', unit: 'Wh' },
+  C3: { name: 'Prosesor', attr: 'benefit', unit: 'CPU Mark' }, C4: { name: 'Storage', attr: 'benefit', unit: 'GB SSD' },
+  C5: { name: 'GPU', attr: 'benefit', unit: 'G3D Mark' }, C6: { name: 'Baterai', attr: 'benefit', unit: 'Wh' },
 }
 export const rupiah = (n: number) => 'Rp' + Math.round(n).toLocaleString('id-ID')
 export const score4 = (n: number) => n.toFixed(4)
 export const cell = (c: CriterionCode, v: number) => (c === 'C1' ? rupiah(v) : String(v))
+export const laptopName = (l: { brand: string; model: string }) =>
+  l.model.toLowerCase().startsWith(l.brand.toLowerCase()) ? l.model : `${l.brand} ${l.model}`
+export const stripBrand = (l: { brand: string; model: string }) =>
+  l.model.toLowerCase().startsWith(l.brand.toLowerCase()) ? l.model.slice(l.brand.length).trim() : l.model
