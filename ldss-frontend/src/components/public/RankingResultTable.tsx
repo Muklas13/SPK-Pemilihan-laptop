@@ -1,9 +1,9 @@
 import { Link } from 'react-router-dom'
 import type { Laptop, Snapshot } from '../../types/api'
-import { rupiah, score4 } from '../../lib/formatters'
+import { laptopName, rupiah, score4 } from '../../lib/formatters'
 
 export default function RankingResultTable({ snap, laptops }: { snap: Snapshot; laptops: Laptop[] }) {
-  const name = (id: string | number) => laptops.find((l) => String(l.id) === String(id))?.model ?? String(id)
+  const name = (id: string | number) => { const l = laptops.find((x) => String(x.id) === String(id)); return l ? laptopName(l) : snap.items.find((i) => i.laptopId === id)?.model ?? String(id) }
   if (snap.status === 'NO_ALTERNATIVE')
     return (
       <section className="glass p-7 text-center">

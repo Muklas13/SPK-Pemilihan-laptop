@@ -4,7 +4,10 @@ export type Values = Record<CriterionCode, number>
 export interface LaptopSource { kind: 'spec' | 'price' | 'cpu' | 'gpu'; url: string; collectedAt: string }
 export interface Laptop {
   id: string | number; brand: string; model: string; sku: string
-  availability: string; active: boolean; values: Values; sources: LaptopSource[]
+  availability: string; active: boolean
+  cpuModel: string; storageType: string; gpuModel: string
+  values: Values // C1 price, C2 ram_gb, C3 cpu_score, C4 storage_gb, C5 gpu_score, C6 battery_wh
+  sources: LaptopSource[]
 }
 export type LaptopInput = Omit<Laptop, 'id'>
 export interface Criterion { code: CriterionCode; name: string; attribute: 'cost' | 'benefit'; unit: string; conversionVersion: string }
@@ -20,4 +23,4 @@ export interface Snapshot {
   id: string; budget: number; profileName: string; profileVersion: number; conversionVersion: string
   createdAt: string; weights: Values; status: 'OK' | 'NO_ALTERNATIVE'; items: SawItem[]
 }
-export interface DashboardSummary { activeLaptops: number; validProfiles: number }
+export interface DashboardSummary { activeLaptops: number; validProfiles: number | null }

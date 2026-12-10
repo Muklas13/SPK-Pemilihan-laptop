@@ -1,8 +1,10 @@
 // Satu-satunya pintu FE ke data. VITE_USE_MOCK=true -> mockLdss.json; false -> API Next.js (Hari 5).
-// Endpoint mengikuti Dokumen 03 §3.1. Yang bertanda ASUMSI perlu dikonfirmasi ke Fadil/Saka.
+// Laptop, kriteria, dan auth sudah disesuaikan dengan route Fadil (branch feat/be-db-auth-master).
+// Profil dan rekomendasi (Saka) masih ASUMSI sampai route-nya ada.
 import mock from '../data/mockLdss.json'
 import type { AhpResult, Criterion, DashboardSummary, Laptop, LaptopInput, PairInput, Profile, Snapshot } from '../types/api'
 import { calculateAHP, calculateSAW } from './mockEngine'
+import { fromApiCriterion, fromApiLaptop, toApiColumns, toApiCriterion, toApiSources, type ApiCriterion, type ApiLaptop } from './adapters'
 
 const USE_MOCK = import.meta.env.VITE_USE_MOCK !== 'false'
 const BASE = import.meta.env.VITE_API_BASE_URL ?? ''
@@ -13,10 +15,16 @@ async function http<T>(path: string, init?: RequestInit): Promise<T> {
   })
   if (!res.ok) {
     const body = await res.json().catch(() => ({}))
-    throw new ApiError(res.status, body.message ?? 'Permintaan gagal. Coba lagi sebentar lagi.')
+    if (res.status === 401 && !path.includes('/auth/login')) { // sesi habis -> paksa login ulang
+      sessionStorage.removeItem('ldss_admin')
+      if (location.pathname.startsWith('/admin') && !location.pathname.startsWith('/admin/login')) location.assign('/admin/login')
+    }
+    throw new ApiError(res.status, body.error ?? body.message ?? 'Permintaan gagal. Coba lagi sebentar lagi.')
   }
   return res.json() as Promise<T>
 }
+const listLaptops = async (all: boolean): Promise<Laptop[]> =>
+  (await http<{ laptops: ApiLaptop[] }>(`/api/laptops${all ? '?all=true' : ''}`)).laptops.map(fromApiLaptop)
 export class ApiError extends Error { constructor(public status: number, msg: string) { super(msg) } }
 const delay = <T,>(v: T) => new Promise<T>((r) => setTimeout(() => r(v), 150))
 
@@ -33,7 +41,7 @@ export const isAdminSession = () => sessionStorage.getItem(SESSION_KEY) === '1'
 export const api = {
   // ---------- publik ----------
   async getLaptops(): Promise<Laptop[]> {
-    return USE_MOCK ? delay(laptops.filter((l) => l.active)) : http('/api/laptops')
+    return USE_MOCK ? delay(laptops.filter((l) => l.active)) : listLaptops(false)
   },
   async getProfiles(): Promise<Profile[]> {
     if (!USE_MOCK) return http('/api/profiles')
@@ -69,25 +77,40 @@ export const api = {
     sessionStorage.removeItem(SESSION_KEY)
   },
   async getSummary(): Promise<DashboardSummary> {
-    if (!USE_MOCK) return http('/api/dashboard/summary')
+    if (!USE_MOCK) {
+      try { return await http<DashboardSummary>('/api/dashboard/summary') } catch (e) {
+        // endpoint belum ada di backend -> hitung jumlah laptop aktif dari katalog; profil valid belum diketahui
+        if (e instanceof ApiError && e.status === 404) return { activeLaptops: (await listLaptops(false)).length, validProfiles: null }
+        throw e
+      }
+    }
     return delay({ activeLaptops: laptops.filter((l) => l.active).length, validProfiles: calculateAHP(profilePairs).isValid ? 1 : 0 })
   },
-  async getAllLaptops(): Promise<Laptop[]> { // ASUMSI: GET /api/laptops?all=1 (admin, termasuk nonaktif)
-    return USE_MOCK ? delay([...laptops]) : http('/api/laptops?all=1')
+  async getAllLaptops(): Promise<Laptop[]> { // admin: termasuk nonaktif (?all=true)
+    return USE_MOCK ? delay([...laptops]) : listLaptops(true)
   },
   async saveLaptop(input: LaptopInput, id?: string | number): Promise<Laptop> {
-    if (!USE_MOCK) return http(id ? `/api/laptops/${id}` : '/api/laptops', { method: id ? 'PUT' : 'POST', body: JSON.stringify(input) })
-    if (laptops.some((l) => l.sku === input.sku && l.id !== id)) throw new ApiError(409, 'SKU sudah dipakai laptop lain.')
-    if (id) { laptops = laptops.map((l) => (l.id === id ? { ...input, id } : l)); return delay(laptops.find((l) => l.id === id)!) }
+    if (!USE_MOCK) {
+      // PUT hanya mengubah kolom laptops (sumber belum didukung API), POST mengirim sumber sekalian
+      const body = id ? toApiColumns(input) : { ...toApiColumns(input), sources: toApiSources(input.sources) }
+      const r = await http<{ laptop: ApiLaptop }>(id ? `/api/laptops/${id}` : '/api/laptops', { method: id ? 'PUT' : 'POST', body: JSON.stringify(body) })
+      return fromApiLaptop(r.laptop)
+    }
+    if (laptops.some((l) => l.sku === input.sku && l.id !== id)) throw new ApiError(409, 'SKU laptop sudah terdaftar (duplikat)')
+    if (id) { laptops = laptops.map((l) => (l.id === id ? { ...input, id, sources: l.sources } : l)); return delay(laptops.find((l) => l.id === id)!) }
     const nl = { ...input, id: `N${Date.now()}` }; laptops = [...laptops, nl]; return delay(nl)
   },
   async setLaptopActive(id: string | number, active: boolean): Promise<void> {
     if (!USE_MOCK) { await http(`/api/laptops/${id}`, { method: 'PATCH', body: JSON.stringify({ active }) }); return }
     laptops = laptops.map((l) => (l.id === id ? { ...l, active } : l)); return delay(undefined)
   },
-  async getCriteria(): Promise<Criterion[]> { return USE_MOCK ? delay(criteria) : http('/api/criteria') },
+  async getCriteria(): Promise<Criterion[]> {
+    return USE_MOCK ? delay(criteria) : (await http<{ criteria: ApiCriterion[] }>('/api/criteria')).criteria.map(fromApiCriterion)
+  },
   async saveCriteria(next: Criterion[]): Promise<void> {
-    if (!USE_MOCK) { await http('/api/criteria', { method: 'PUT', body: JSON.stringify(next) }); return }
+    if (!USE_MOCK) { // API mengubah satu kriteria per request
+      await Promise.all(next.map((c) => http('/api/criteria', { method: 'PUT', body: JSON.stringify(toApiCriterion(c)) }))); return
+    }
     criteria = next; return delay(undefined)
   },
   async getActivePairs(): Promise<PairInput[]> { return delay(profilePairs) }, // ASUMSI: dari GET /api/profiles (versi aktif)

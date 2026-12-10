@@ -1,6 +1,6 @@
 import { Link } from 'react-router-dom'
 import type { Laptop } from '../../types/api'
-import { CODES, CRITERIA_META, cell } from '../../lib/formatters'
+import { CODES, CRITERIA_META, cell, laptopName } from '../../lib/formatters'
 
 export default function LaptopComparison({ laptops, picked }: { laptops: Laptop[]; picked: string[] }) {
   const list = laptops.filter((l) => picked.includes(String(l.id)))
@@ -12,7 +12,7 @@ export default function LaptopComparison({ laptops, picked }: { laptops: Laptop[
     <div className="space-y-4">
       <h1 className="text-3xl font-bold">Perbandingan laptop</h1>
       <div className="tbl-wrap"><table className="tbl">
-        <thead><tr><th>Kriteria</th>{list.map((l) => <th key={String(l.id)}>{l.model}</th>)}</tr></thead>
+        <thead><tr><th>Kriteria</th>{list.map((l) => <th key={String(l.id)}>{laptopName(l)}</th>)}</tr></thead>
         <tbody>{CODES.map((c) => (
           <tr key={c}><td>{c} {CRITERIA_META[c].name} ({CRITERIA_META[c].unit})</td>{list.map((l) => <td key={String(l.id)}>{cell(c, l.values[c])}</td>)}</tr>))}</tbody>
       </table></div>
