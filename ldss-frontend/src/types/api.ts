@@ -13,11 +13,13 @@ export type LaptopInput = Omit<Laptop, 'id'>
 export interface Criterion { code: CriterionCode; name: string; attribute: 'cost' | 'benefit'; unit: string; conversionVersion: string }
 export interface Profile { id: number; name: string; versionId: number; version: number; cr: number }
 export interface PairInput { criterionI: CriterionCode; criterionJ: CriterionCode; value: number }
+export interface ProfileVersion { id: number; version: number; ci: number; cr: number; active: boolean; createdAt: string; pairs?: PairInput[] }
 export interface AhpResult { weights: Values; lambdaMax: number; ci: number; cr: number; isValid: boolean }
 export interface SawItem {
   laptopId: string | number; model?: string
   rawValues: Values; normalizedValues: Values; contributions: Values
   score: number; scoreDisplay: string; rank: number
+  sources?: LaptopSource[] // dikirim API pada detail snapshot (UI-04)
 }
 export interface Snapshot {
   id: string; budget: number; profileName: string; profileVersion: number; conversionVersion: string

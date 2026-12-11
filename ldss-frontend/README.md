@@ -22,3 +22,12 @@ Masih ASUMSI (menunggu route Saka, belum ada di repo):
 4. Error JSON memakai kunci `error` (FE membaca `error`, lalu `message`).
 
 Belum ada di backend: `GET /api/dashboard/summary` (FE sementara menghitung jumlah laptop aktif dari katalog).
+
+## Catatan UI-10 (riwayat versi)
+`GET /api/profiles/{id}/versions` diasumsikan mengembalikan `{ versions: [{ id, version, ci, cr, active, createdAt, pairs? }] }` (atau array langsung). Tombol "Muat ke form" hanya aktif bila `pairs` ikut dikirim.
+
+## Integrasi Hari 5 (dicocokkan dengan branch feat/be-ahp-saw-engine)
+- `POST /api/recommendations` wajib `{ budget, profileId }` (profileId dari `GET /api/profiles`). Respons berupa Snapshot; jika tanpa `id` (hasil kosong), FE menyimpannya sementara di memori (`local-...`).
+- `GET /api/recommendations/{id}` mengembalikan item beserta `sources`; UI-04 memakainya.
+- `POST /api/profiles/{id}/versions` `{ pairs, activate }`. Tombol "Hitung bobot & CR" memakai `activate:false`; belum ada route GET riwayat versi, jadi tabel riwayat kosong di mode API.
+- Profil pertama dibuat lewat panel "Buat profil baru" (`POST /api/profiles { name }`) di halaman Admin → Profil AHP.
