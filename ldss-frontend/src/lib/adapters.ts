@@ -1,5 +1,5 @@
 // Penerjemah bentuk data API Fadil (snake_case) <-> model FE. Pemetaan kriteria SELALU lewat kode C1-C6.
-import type { Criterion, CriterionCode, Laptop, LaptopInput, LaptopSource } from '../types/api'
+import type { AhpResult, Criterion, CriterionCode, Laptop, LaptopInput, LaptopSource } from '../types/api'
 
 export interface ApiSource { kind: LaptopSource['kind']; url: string; collected_at: string }
 export interface ApiLaptop {
@@ -29,3 +29,12 @@ export const fromApiCriterion = (c: ApiCriterion): Criterion => ({
   code: c.code, name: c.name, attribute: c.attribute, unit: c.unit, conversionVersion: c.conversion_version,
 })
 export const toApiCriterion = (c: Criterion) => ({ code: c.code, name: c.name, unit: c.unit, conversion_version: c.conversionVersion })
+
+// Respons POST /api/profiles/{id}/versions: bentuk persisnya belum dikonfirmasi, jadi dibaca dengan toleran.
+export function toAhpResult(raw: Record<string, any>): AhpResult { // eslint-disable-line @typescript-eslint/no-explicit-any
+  const src: Record<string, any> = raw.ahp ?? raw.result ?? raw.profile ?? raw // eslint-disable-line @typescript-eslint/no-explicit-any
+  const weights = src.weights ?? raw.weights
+  if (!weights || src.cr === undefined) throw new Error('Format respons profil dari server belum dikenali.')
+  const cr = Number(src.cr)
+  return { weights, lambdaMax: Number(src.lambdaMax), ci: Number(src.ci), cr, isValid: Boolean(src.isValid ?? cr <= 0.1) }
+}
