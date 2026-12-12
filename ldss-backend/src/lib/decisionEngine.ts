@@ -49,7 +49,7 @@ export function calculateAHP(pairs: PairComparisonInput[]): AHPResult {
     throw new Error("AHP requires exactly 15 criterion comparisons");
   }
 
-  const matrix = Array.from({ length: 6 }, (_, row) =>
+  const matrix: number[][] = Array.from({ length: 6 }, (_, row) =>
     Array.from({ length: 6 }, (_, column) => (row === column ? 1 : 0)),
   );
   const seen = new Set<string>();
