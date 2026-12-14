@@ -33,6 +33,7 @@ interface ProfileVersionRow {
   ci: number;
   cr: number;
   is_valid: boolean;
+  created_at?: string;
 }
 
 interface ProfileRow {
@@ -69,12 +70,12 @@ interface LaptopRow {
   id: EntityId;
   model: string;
   active: boolean;
-  price: number | null;
-  ram_gb: number | null;
-  cpu_score: number | null;
-  storage_gb: number | null;
-  gpu_score: number | null;
-  battery_wh: number | null;
+  price: number | string | null;
+  ram_gb: number | string | null;
+  cpu_score: number | string | null;
+  storage_gb: number | string | null;
+  gpu_score: number | string | null;
+  battery_wh: number | string | null;
   laptop_sources: LaptopSourceRow[] | null;
 }
 
@@ -111,6 +112,21 @@ function throwOnDatabaseError(
   if (error) {
     throw new Error(`${operation}: ${error.message}`);
   }
+}
+
+function toFiniteNumber(
+  raw: number | string | null | undefined,
+  fieldLabel: string,
+  laptopId: EntityId,
+): number {
+  if (raw === null || raw === undefined || raw === "") {
+    throw new Error(`Missing numeric value for ${fieldLabel} on laptop ${String(laptopId)}`);
+  }
+  const parsed = typeof raw === "number" ? raw : Number(raw);
+  if (!Number.isFinite(parsed)) {
+    throw new Error(`Invalid numeric value for ${fieldLabel} on laptop ${String(laptopId)}`);
+  }
+  return parsed;
 }
 
 function mapWeights(rows: CriterionWeightRow[]): CriterionValues {
@@ -277,7 +293,9 @@ export class SupabaseRepositories
   ): Promise<ProfileVersionHistoryItem[]> {
     const { data: versionData, error: versionError } = await supabase
       .from("profile_versions")
-      .select("id, profile_id, version, active, lambda_max, ci, cr, is_valid")
+      .select(
+        "id, profile_id, version, active, lambda_max, ci, cr, is_valid, created_at",
+      )
       .eq("profile_id", profileId)
       .order("version", { ascending: false });
     throwOnDatabaseError(versionError, "Failed to fetch profile versions");
@@ -329,9 +347,10 @@ export class SupabaseRepositories
       ci: Number(version.ci),
       cr: Number(version.cr),
       isValid: Boolean(version.is_valid),
+      createdAt: version.created_at ?? "",
       weights: mapWeights(weightsByVersion.get(version.id) ?? []),
       pairs: pairsByVersion.get(version.id) ?? [],
-    }));
+    })) as ProfileVersionHistoryItem[];
   }
 
   async findProfileById(profileId: number): Promise<ProfileRecord | null> {
@@ -437,12 +456,12 @@ export class SupabaseRepositories
       model: laptop.model,
       active: laptop.active,
       values: {
-        C1: laptop.price,
-        C2: laptop.ram_gb,
-        C3: laptop.cpu_score,
-        C4: laptop.storage_gb,
-        C5: laptop.gpu_score,
-        C6: laptop.battery_wh,
+        C1: toFiniteNumber(laptop.price, "price", laptop.id),
+        C2: toFiniteNumber(laptop.ram_gb, "ram_gb", laptop.id),
+        C3: toFiniteNumber(laptop.cpu_score, "cpu_score", laptop.id),
+        C4: toFiniteNumber(laptop.storage_gb, "storage_gb", laptop.id),
+        C5: toFiniteNumber(laptop.gpu_score, "gpu_score", laptop.id),
+        C6: toFiniteNumber(laptop.battery_wh, "battery_wh", laptop.id),
       },
       sources: (laptop.laptop_sources ?? []).map(mapLaptopSource),
     }));

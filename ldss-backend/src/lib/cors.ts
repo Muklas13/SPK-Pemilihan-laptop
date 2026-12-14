@@ -8,11 +8,7 @@ const DEFAULT_DEV_ORIGINS = [
 ];
 
 export function getAllowedOrigins(): string[] {
-  const raw =
-    process.env.ALLOWED_ORIGINS ||
-    process.env.FRONTEND_URL ||
-    process.env.NEXT_PUBLIC_FRONTEND_URL ||
-    '';
+  const raw = process.env.ALLOWED_ORIGINS ?? '';
 
   const envOrigins = raw
     .split(',')
@@ -22,22 +18,23 @@ export function getAllowedOrigins(): string[] {
   return envOrigins.length > 0 ? envOrigins : DEFAULT_DEV_ORIGINS;
 }
 
-export function applyCorsHeaders(
-  response: NextResponse,
+export function applyCorsHeaders<T extends Response>(
+  response: T,
   requestOrigin?: string | null,
-): NextResponse {
+): T {
   const allowedOrigins = getAllowedOrigins();
-  const origin =
+  const matchedOrigin =
     requestOrigin && allowedOrigins.includes(requestOrigin)
       ? requestOrigin
-      : allowedOrigins[0];
+      : null;
 
-  if (origin) {
-    response.headers.set('Access-Control-Allow-Origin', origin);
-    response.headers.set('Vary', 'Origin');
+  response.headers.set('Vary', 'Origin');
+
+  if (matchedOrigin) {
+    response.headers.set('Access-Control-Allow-Origin', matchedOrigin);
+    response.headers.set('Access-Control-Allow-Credentials', 'true');
   }
 
-  response.headers.set('Access-Control-Allow-Credentials', 'true');
   response.headers.set(
     'Access-Control-Allow-Methods',
     'GET, POST, PUT, PATCH, DELETE, OPTIONS',
