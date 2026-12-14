@@ -19,6 +19,7 @@ import type {
 import type {
   ProfileRepository,
   ProfileVersionDraft,
+  ProfileVersionHistoryItem,
 } from "./profileService";
 
 const CRITERIA: readonly CriterionCode[] = ["C1", "C2", "C3", "C4", "C5", "C6"];
@@ -27,6 +28,7 @@ interface ProfileVersionRow {
   id: number;
   profile_id: number;
   version: number;
+  active?: boolean;
   lambda_max: number;
   ci: number;
   cr: number;
@@ -43,6 +45,17 @@ interface CriterionWeightRow {
   profile_version_id: number;
   criterion_code: CriterionCode;
   weight: number;
+}
+
+interface PairComparisonRow {
+  profile_version_id: number;
+  criterion_i: CriterionCode;
+  criterion_j: CriterionCode;
+  value: number;
+}
+
+interface CriteriaVersionRow {
+  conversion_version: string | null;
 }
 
 interface LaptopSourceRow {
@@ -180,6 +193,23 @@ function mapCriterionWeights(
 export class SupabaseRepositories
   implements ProfileRepository, LaptopRepository, SnapshotRepository
 {
+  private async getActiveConversionVersion(): Promise<string> {
+    const { data, error } = await supabase
+      .from("criteria")
+      .select("conversion_version")
+      .not("conversion_version", "is", null)
+      .limit(1)
+      .maybeSingle();
+    throwOnDatabaseError(error, "Failed to fetch conversion version from criteria");
+
+    const version = (data as CriteriaVersionRow | null)?.conversion_version?.trim();
+    if (!version) {
+      throw new Error("Active conversion_version not found in criteria table");
+    }
+
+    return version;
+  }
+
   async listActiveProfiles(): Promise<ActiveProfile[]> {
     const { data: versionData, error: versionError } = await supabase
       .from("profile_versions")
@@ -196,12 +226,14 @@ export class SupabaseRepositories
     const [
       { data: profileData, error: profileError },
       { data: weightData, error: weightError },
+      conversionVersion,
     ] = await Promise.all([
       supabase.from("profiles").select("id, name, created_at").in("id", profileIds),
       supabase
         .from("criterion_weights")
         .select("profile_version_id, criterion_code, weight")
         .in("profile_version_id", versionIds),
+      this.getActiveConversionVersion(),
     ]);
     throwOnDatabaseError(profileError, "Failed to fetch active profiles");
     throwOnDatabaseError(weightError, "Failed to fetch active profile weights");
@@ -235,9 +267,71 @@ export class SupabaseRepositories
         lambdaMax: Number(version.lambda_max),
         ci: Number(version.ci),
         isValid: version.is_valid,
-        conversionVersion: "v1.0",
+        conversionVersion,
       };
     });
+  }
+
+  async listProfileVersions(
+    profileId: number,
+  ): Promise<ProfileVersionHistoryItem[]> {
+    const { data: versionData, error: versionError } = await supabase
+      .from("profile_versions")
+      .select("id, profile_id, version, active, lambda_max, ci, cr, is_valid")
+      .eq("profile_id", profileId)
+      .order("version", { ascending: false });
+    throwOnDatabaseError(versionError, "Failed to fetch profile versions");
+
+    const versions = (versionData ?? []) as ProfileVersionRow[];
+    if (versions.length === 0) return [];
+
+    const versionIds = versions.map((version) => version.id);
+    const [
+      { data: pairData, error: pairError },
+      { data: weightData, error: weightError },
+    ] = await Promise.all([
+      supabase
+        .from("pair_comparisons")
+        .select("profile_version_id, criterion_i, criterion_j, value")
+        .in("profile_version_id", versionIds),
+      supabase
+        .from("criterion_weights")
+        .select("profile_version_id, criterion_code, weight")
+        .in("profile_version_id", versionIds),
+    ]);
+    throwOnDatabaseError(pairError, "Failed to fetch profile pair comparisons");
+    throwOnDatabaseError(weightError, "Failed to fetch profile version weights");
+
+    const pairsByVersion = new Map<number, PairInput[]>();
+    for (const row of (pairData ?? []) as PairComparisonRow[]) {
+      const current = pairsByVersion.get(row.profile_version_id) ?? [];
+      current.push({
+        criterionI: row.criterion_i,
+        criterionJ: row.criterion_j,
+        value: Number(row.value),
+      });
+      pairsByVersion.set(row.profile_version_id, current);
+    }
+
+    const weightsByVersion = new Map<number, CriterionWeightRow[]>();
+    for (const row of (weightData ?? []) as CriterionWeightRow[]) {
+      const current = weightsByVersion.get(row.profile_version_id) ?? [];
+      current.push(row);
+      weightsByVersion.set(row.profile_version_id, current);
+    }
+
+    return versions.map((version) => ({
+      id: version.id,
+      profileId: version.profile_id,
+      version: version.version,
+      active: Boolean(version.active),
+      lambdaMax: Number(version.lambda_max),
+      ci: Number(version.ci),
+      cr: Number(version.cr),
+      isValid: Boolean(version.is_valid),
+      weights: mapWeights(weightsByVersion.get(version.id) ?? []),
+      pairs: pairsByVersion.get(version.id) ?? [],
+    }));
   }
 
   async findProfileById(profileId: number): Promise<ProfileRecord | null> {

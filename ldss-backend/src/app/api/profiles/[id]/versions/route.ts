@@ -1,27 +1,35 @@
-import { NextResponse } from "next/server";
-import { getAdminSession } from "@/lib/auth";
-import {
-  ProfileNotFoundError,
-  ProfileService,
-  ProfileValidationError,
-  ProfileVersionActivationError,
-} from "@/lib/profileService";
-import { SupabaseRepositories } from "@/lib/supabaseRepositories";
-import type { CriterionCode, PairInput } from "@/types/ldss";
+import { NextResponse } from 'next/server';
+import { getAdminSession } from '@/lib/auth';
+import { SupabaseRepositories } from '@/lib/supabaseRepositories';
 
-const profileService = new ProfileService(new SupabaseRepositories());
-const CRITERIA = new Set<CriterionCode>(["C1", "C2", "C3", "C4", "C5", "C6"]);
+const repositories = new SupabaseRepositories();
 
-function isPairInput(value: unknown): value is PairInput {
-  if (typeof value !== "object" || value === null) return false;
-  const pair = value as Record<string, unknown>;
-  return (
-    typeof pair.criterionI === "string" &&
-    CRITERIA.has(pair.criterionI as CriterionCode) &&
-    typeof pair.criterionJ === "string" &&
-    CRITERIA.has(pair.criterionJ as CriterionCode) &&
-    typeof pair.value === "number"
-  );
+export async function GET(
+  _request: Request,
+  { params }: { params: Promise<{ id: string }> },
+) {
+  const { id } = await params;
+  const profileId = Number(id);
+
+  if (!Number.isInteger(profileId) || profileId <= 0) {
+    return NextResponse.json({ error: 'ID profil tidak valid' }, { status: 400 });
+  }
+
+  try {
+    const profile = await repositories.findProfileById(profileId);
+    if (!profile) {
+      return NextResponse.json({ error: 'Profil tidak ditemukan' }, { status: 404 });
+    }
+
+    const versions = await repositories.listProfileVersions(profileId);
+    return NextResponse.json({ profile, versions });
+  } catch (error) {
+    console.error('Failed to fetch profile versions:', error);
+    return NextResponse.json(
+      { error: 'Gagal mengambil riwayat versi profil' },
+      { status: 500 },
+    );
+  }
 }
 
 export async function POST(
@@ -30,59 +38,38 @@ export async function POST(
 ) {
   const session = await getAdminSession();
   if (!session) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   }
 
   const { id } = await params;
   const profileId = Number(id);
   if (!Number.isInteger(profileId) || profileId <= 0) {
-    return NextResponse.json({ error: "ID profil tidak valid" }, { status: 400 });
-  }
-
-  let payload: unknown;
-  try {
-    payload = await request.json();
-  } catch {
-    return NextResponse.json({ error: "Format request tidak valid" }, { status: 400 });
-  }
-
-  if (
-    typeof payload !== "object" ||
-    payload === null ||
-    !Array.isArray((payload as { pairs?: unknown }).pairs) ||
-    !(payload as { pairs: unknown[] }).pairs.every(isPairInput) ||
-    typeof (payload as { activate?: unknown }).activate !== "boolean"
-  ) {
-    return NextResponse.json(
-      { error: "Request harus berisi 15 pasangan dan flag activate" },
-      { status: 400 },
-    );
+    return NextResponse.json({ error: 'ID profil tidak valid' }, { status: 400 });
   }
 
   try {
-    const result = await profileService.createProfileVersion(
+    const profile = await repositories.findProfileById(profileId);
+    if (!profile) {
+      return NextResponse.json({ error: 'Profil tidak ditemukan' }, { status: 404 });
+    }
+
+    const body = await request.json();
+    await repositories.saveProfileVersion({
       profileId,
-      (payload as { pairs: PairInput[] }).pairs,
-      (payload as { activate: boolean }).activate,
-    );
-    return NextResponse.json(result);
-  } catch (error) {
-    if (error instanceof ProfileVersionActivationError) {
-      return NextResponse.json(
-        { error: error.message, ...error.result },
-        { status: 400 },
-      );
-    }
-    if (error instanceof ProfileNotFoundError) {
-      return NextResponse.json({ error: error.message }, { status: 404 });
-    }
-    if (error instanceof ProfileValidationError) {
-      return NextResponse.json({ error: error.message }, { status: 400 });
-    }
-    console.error("Failed to create profile version", error);
+      active: Boolean(body.active),
+      pairs: Array.isArray(body.pairs) ? body.pairs : [],
+      calculation: body.calculation,
+    });
+
     return NextResponse.json(
-      { error: "Gagal menyimpan versi profil" },
-      { status: 500 },
+      { message: 'Versi profil berhasil disimpan' },
+      { status: 201 },
+    );
+  } catch (error) {
+    console.error('Failed to save profile version:', error);
+    return NextResponse.json(
+      { error: 'Gagal menyimpan versi profil' },
+      { status: 400 },
     );
   }
 }
