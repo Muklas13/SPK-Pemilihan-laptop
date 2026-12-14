@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { api } from '../../lib/apiClient'
+import { api, ApiError } from '../../lib/apiClient'
 
 export default function AdminLoginForm() {
   const nav = useNavigate()
@@ -9,7 +9,7 @@ export default function AdminLoginForm() {
   const submit = async () => {
     if (!u || !p) return setErr('Isi username dan password.')
     setBusy(true); setErr('')
-    try { await api.login(u, p); nav('/admin') } catch { setErr('Username atau password salah.') } finally { setBusy(false) }
+    try { await api.login(u, p); nav('/admin') } catch (e) { setErr(e instanceof ApiError && e.status === 401 ? 'Username atau password salah.' : e instanceof Error ? e.message : 'Gagal masuk.') } finally { setBusy(false) }
   }
   return (
     <section className="glass p-6 max-w-sm mx-auto">

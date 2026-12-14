@@ -14,7 +14,7 @@ export default function HomePage() {
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState('')
   if (lap.loading || prof.loading) return <p className="p-6">Memuat katalog…</p>
-  if (lap.error || prof.error) return <p role="alert" className="p-6 text-coral">Gagal memuat data: {lap.error || prof.error}</p>
+  if (lap.error) return <p role="alert" className="p-6 text-coral">Gagal memuat katalog: {lap.error}</p>
   const submit = async (budget: number, profileId: number) => {
     setBusy(true); setErr('')
     try { const s = await api.recommend(budget, profileId); nav(`/hasil/${s.id}`) }
@@ -24,7 +24,15 @@ export default function HomePage() {
   return (
     <div className="space-y-8">
       <HeroCatalog laptops={lap.data ?? []} picked={picked} toggle={toggle} />
-      <RecommendationForm profiles={prof.data ?? []} busy={busy} serverError={err} onSubmit={submit} />
+      {prof.error ? (
+        <section id="form-rekomendasi" className="glass p-5 sm:p-7 max-w-xl mx-auto">
+          <h2 className="text-2xl font-bold">Cari rekomendasi</h2>
+          <p role="alert" className="mt-3 text-coral">Profil kebutuhan belum bisa dimuat: {prof.error}. Rekomendasi belum bisa dihitung; katalog di atas tetap bisa dipakai.</p>
+          <button className="neu mt-4" onClick={prof.reload}>Coba lagi</button>
+        </section>
+      ) : (
+        <RecommendationForm profiles={prof.data ?? []} busy={busy} serverError={err} onSubmit={submit} />
+      )}
     </div>
   )
 }

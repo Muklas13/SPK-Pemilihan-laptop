@@ -10,9 +10,15 @@ const USE_MOCK = import.meta.env.VITE_USE_MOCK !== 'false'
 const BASE = import.meta.env.VITE_API_BASE_URL ?? ''
 
 async function http<T>(path: string, init?: RequestInit): Promise<T> {
-  const res = await fetch(BASE + path, {
-    credentials: 'include', headers: { 'Content-Type': 'application/json' }, ...init,
-  })
+  let res: Response
+  try {
+    res = await fetch(BASE + path, {
+      credentials: 'include', ...init,
+      headers: { ...(init?.body ? { 'Content-Type': 'application/json' } : {}), ...init?.headers }, // GET tanpa header khusus = tanpa preflight CORS
+    })
+  } catch { // jaringan putus, server mati, atau diblokir CORS
+    throw new ApiError(0, `Tidak bisa terhubung ke server (${BASE || 'alamat API belum diisi'}). Pastikan backend sedang jalan dan mengizinkan alamat frontend ini (CORS).`)
+  }
   if (!res.ok) {
     const body = await res.json().catch(() => ({}))
     if (res.status === 401 && !path.includes('/auth/login')) { // sesi habis -> paksa login ulang
