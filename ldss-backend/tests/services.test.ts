@@ -86,6 +86,12 @@ class InMemoryProfileRepository implements ProfileRepository {
     return this.profiles.find((profile) => profile.id === profileId) ?? null;
   }
 
+  async listProfileVersions(
+    _profileId: number,
+  ): ReturnType<ProfileRepository["listProfileVersions"]> {
+    return [];
+  }
+
   async createProfile(name: string): Promise<ProfileRecord> {
     const profile = {
       id: this.nextProfileId++,
