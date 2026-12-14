@@ -76,7 +76,8 @@ CREATE TABLE IF NOT EXISTS pair_comparisons (
   criterion_i VARCHAR(10) NOT NULL REFERENCES criteria(code),
   criterion_j VARCHAR(10) NOT NULL REFERENCES criteria(code),
   value DOUBLE PRECISION NOT NULL CHECK (value > 0),
-  PRIMARY KEY (profile_version_id, criterion_i, criterion_j)
+  PRIMARY KEY (profile_version_id, criterion_i, criterion_j),
+  CHECK (criterion_i < criterion_j)
 );
 
 -- 8. criterion_weights
