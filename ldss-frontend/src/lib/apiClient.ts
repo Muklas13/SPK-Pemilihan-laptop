@@ -45,9 +45,12 @@ const listProfiles = async (): Promise<Profile[]> => {
   return Array.isArray(r) ? r : r.profiles ?? []
 }
 const PROFILE_KEY = 'ldss_profile_id'
-const realProfileId = async (): Promise<number> => { // profil aktif pertama; jika belum ada versi aktif, pakai profil yang baru dibuat
+const CREATED_KEY = 'ldss_created_profiles'
+const createdProfiles = (): { id: number; name: string }[] => { try { return JSON.parse(sessionStorage.getItem(CREATED_KEY) ?? '[]') } catch { return [] } }
+const selectedProfileId = () => { const n = Number(sessionStorage.getItem(PROFILE_KEY)); return n > 0 ? n : null }
+const realProfileId = async (): Promise<number> => { // profil yang dipilih admin; jika belum memilih, profil aktif pertama
+  const saved = selectedProfileId(); if (saved) return saved
   const p = await listProfiles(); if (p.length) return p[0].id
-  const saved = Number(sessionStorage.getItem(PROFILE_KEY)); if (saved > 0) return saved
   throw new ApiError(404, 'Belum ada profil. Buat profil dulu di bagian "Buat profil baru".')
 }
 const snapshots = new Map<string, Snapshot>()
@@ -136,10 +139,18 @@ export const api = {
     criteria = next; return delay(undefined)
   },
   isMock: USE_MOCK,
+  getSelectedProfileId: selectedProfileId,
+  selectProfile(id: number) { sessionStorage.setItem(PROFILE_KEY, String(id)) },
+  async listEditableProfiles(): Promise<{ id: number; name: string }[]> { // profil aktif dari API + profil yang dibuat di sesi ini (belum punya versi aktif)
+    const active = USE_MOCK ? [] : (await listProfiles()).map((p) => ({ id: p.id, name: p.name }))
+    const extra = createdProfiles().filter((c) => !active.some((a) => a.id === c.id))
+    return [...active, ...extra]
+  },
   async createProfile(name: string): Promise<Profile> { // POST /api/profiles { name } -> { profile }
     if (USE_MOCK) throw new ApiError(400, 'Mode mock hanya punya satu profil.')
     const r = await http<{ profile: { id: number; name: string } }>('/api/profiles', { method: 'POST', body: JSON.stringify({ name }) })
-    sessionStorage.setItem(PROFILE_KEY, String(r.profile.id))
+    sessionStorage.setItem(PROFILE_KEY, String(r.profile.id)) // profil baru langsung menjadi profil yang diedit
+    sessionStorage.setItem(CREATED_KEY, JSON.stringify([...createdProfiles().filter((x) => x.id !== r.profile.id), { id: r.profile.id, name: r.profile.name }]))
     return { id: r.profile.id, name: r.profile.name, versionId: 0, version: 0, cr: 0 }
   },
   async getProfileVersions(): Promise<ProfileVersion[]> { // route GET riwayat versi belum ada di backend (hanya POST) -> daftar kosong
