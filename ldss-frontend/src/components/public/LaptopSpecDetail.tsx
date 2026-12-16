@@ -6,7 +6,7 @@ export default function LaptopSpecDetail({ laptop }: { laptop?: Laptop }) {
   if (!laptop)
     return (<section className="glass p-7 text-center"><h1 className="text-2xl font-bold">Laptop tidak ditemukan</h1>
       <p className="mt-2 text-mist/80">Laptop ini mungkin sudah dinonaktifkan.</p>
-      <Link to="/" className="neu neu-amber inline-block mt-5">Kembali ke katalog</Link></section>)
+      <Link to="/katalog" className="neu neu-amber inline-block mt-5">Kembali ke katalog</Link></section>)
   const extra: Record<string, string> = { C3: laptop.cpuModel, C4: laptop.storageType, C5: laptop.gpuModel }
   return (
     <div className="space-y-6">
@@ -27,7 +27,7 @@ export default function LaptopSpecDetail({ laptop }: { laptop?: Laptop }) {
               {s.url.startsWith('http') ? <a className="underline break-all" href={s.url} target="_blank" rel="noreferrer noopener">{s.url}</a> : s.url}
               <span className="text-mist/60"> · diambil {s.collectedAt}</span></li>))}</ul>)}
       </section>
-      <div className="flex gap-3"><Link to="/" className="neu inline-block">Kembali ke katalog</Link><Link to="/#form-rekomendasi" className="neu neu-amber inline-block">Mulai rekomendasi</Link></div>
+      <div className="flex gap-3"><Link to="/katalog" className="neu inline-block">Kembali ke katalog</Link><Link to="/#form-rekomendasi" className="neu neu-amber inline-block">Mulai rekomendasi</Link></div>
     </div>
   )
 }
