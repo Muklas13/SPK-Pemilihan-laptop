@@ -1,7 +1,13 @@
 import { NextResponse } from 'next/server';
 import { COOKIE_NAME } from '@/lib/auth';
+import { applyCorsHeaders, handlePreflight } from '@/lib/cors';
 
-export async function POST() {
+export function OPTIONS(request: Request) {
+  return handlePreflight(request);
+}
+
+export async function POST(request: Request) {
+  const origin = request.headers.get('origin');
   const isProd = process.env.NODE_ENV === 'production';
   const response = NextResponse.json({ message: 'Logout berhasil' });
 
@@ -13,5 +19,5 @@ export async function POST() {
     maxAge: 0,
   });
 
-  return response;
+  return applyCorsHeaders(response, origin);
 }
