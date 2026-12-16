@@ -21,3 +21,8 @@ export const specSummary = (l: Laptop) => [
   real(l.storageType) ? `${l.storageType} ${l.values.C4} GB` : `SSD ${l.values.C4}`,
   `${l.values.C6} Wh`,
 ].join(' · ')
+export const tanggalPendek = (iso?: string) => {
+  const d = iso ? new Date(iso) : null
+  return d && !Number.isNaN(d.getTime()) ? d.toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }) : '—'
+}
+export const MAX_COMPARE = 4

@@ -13,8 +13,8 @@ export default function CriteriaManager() {
   const save = async () => { try { await api.saveCriteria(rows); setMsg('Tersimpan.') } catch (e) { setMsg(e instanceof Error ? e.message : 'Gagal menyimpan.') } }
   return (
     <div className="space-y-4">
-      <h1 className="text-2xl font-bold">Kriteria keputusan</h1>
-      <p className="text-sm text-mist/70">Jumlah dan atribut cost/benefit tidak bisa diubah di sini; itu perlu revisi model yang disetujui tim.</p>
+      <h1 className="text-3xl font-bold">Kriteria keputusan</h1>
+      <p className="max-w-3xl text-mist/70">Enam kriteria penilaian laptop. Cost berarti makin kecil makin baik (harga), benefit berarti makin besar makin baik. Jumlah dan atribut tidak bisa diubah di sini; itu perlu revisi model yang disetujui tim.</p>
       <div className="tbl-wrap"><table className="tbl">
         <thead><tr><th>Kode · nama</th><th>Atribut</th><th>Satuan</th><th>Versi konversi</th></tr></thead>
         <tbody>{rows.map((r, i) => (

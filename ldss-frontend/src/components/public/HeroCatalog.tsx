@@ -1,36 +1,24 @@
-import type { Laptop } from '../../types/api'
-import { CODES, CRITERIA_META, cell, laptopName } from '../../lib/formatters'
+import type { ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 
-export default function HeroCatalog({ laptops, picked, toggle }: { laptops: Laptop[]; picked: string[]; toggle: (id: string) => void }) {
+// UI-01 (Beranda): hero berisi penjelasan sistem dan form rekomendasi di sisi kanan.
+export default function HeroCatalog({ children }: { children: ReactNode }) {
   return (
-    <div className="space-y-6">
-      <section className="glass p-6 sm:p-10">
-        <h1 className="text-4xl sm:text-5xl font-bold max-w-2xl leading-tight">Laptop terbaik untuk anggaranmu, dihitung terbuka.</h1>
-        <p className="mt-4 max-w-xl text-mist/80">Masukkan anggaran dan pilih profil kebutuhan. LDSS memberi peringkat dengan AHP–SAW, dan kamu bisa memeriksa setiap angkanya.</p>
-        <div className="mt-6 flex flex-wrap items-center gap-3">
-          <a href="#form-rekomendasi" className="neu neu-amber inline-block">Mulai rekomendasi</a>
-          {picked.length >= 2
-            ? <Link to="/bandingkan" className="neu inline-block">Bandingkan {picked.length} laptop</Link>
-            : <span className="text-sm text-mist/60">Centang minimal 2 laptop di katalog untuk membandingkan.</span>}
+    <section className="grid gap-8 lg:grid-cols-[1.15fr_.85fr] items-center py-4 lg:py-10">
+      <div>
+        <span className="pill">Sistem pendukung keputusan · Hybrid AHP–SAW</span>
+        <h1 className="mt-5 text-4xl sm:text-5xl lg:text-6xl font-bold leading-[1.05]">
+          Pilih laptop yang pas untuk <span className="text-amber">anggaran</span> dan kuliahmu.
+        </h1>
+        <p className="mt-5 max-w-xl text-lg text-mist/80 leading-relaxed">
+          Sebutkan anggaran dan kebutuhanmu. LDSS mengurutkan laptop memakai enam kriteria, dan setiap angkanya bisa kamu periksa sendiri.
+        </p>
+        <div className="mt-7 flex flex-wrap gap-3">
+          <Link to="/katalog" className="neu">Jelajahi katalog</Link>
+          <a href="#cara-kerja" className="neu">Cara kerja</a>
         </div>
-      </section>
-      <section className="glass p-5 sm:p-7">
-        <h2 className="text-2xl font-bold">Katalog laptop aktif</h2>
-        <p className="text-sm text-mist/70 mt-1 mb-4">Prosesor dan GPU memakai CPU Mark dan G3D Mark, Storage dalam GB SSD.{import.meta.env.VITE_USE_MOCK !== 'false' && ' Mode mock: ketiganya masih memakai skor konversi jurnal (1–5).'}</p>
-        {laptops.length === 0 ? <p>Belum ada laptop aktif di katalog.</p> : (
-          <div className="tbl-wrap"><table className="tbl">
-            <thead><tr><th>Laptop</th>{CODES.map((c) => <th key={c}>{CRITERIA_META[c].name}</th>)}<th>Sumber · tanggal</th><th>Detail</th><th>Bandingkan</th></tr></thead>
-            <tbody>{laptops.map((l) => (
-              <tr key={l.id}>
-                <td>{laptopName(l)}{l.cpuModel && l.cpuModel !== '-' && <span className="block text-xs opacity-60">{l.cpuModel} · {l.gpuModel}</span>}</td>
-                {CODES.map((c) => <td key={c}>{cell(c, l.values[c])}</td>)}
-                <td>{l.sources[0] ? `${l.sources[0].url} · ${l.sources[0].collectedAt}` : '—'}</td>
-                <td><Link className="underline" to={`/laptop/${l.id}`}>Detail</Link></td>
-                <td><input type="checkbox" aria-label={`Bandingkan ${l.model}`} checked={picked.includes(String(l.id))} onChange={() => toggle(String(l.id))} /></td>
-              </tr>))}</tbody>
-          </table></div>)}
-      </section>
-    </div>
+      </div>
+      <div>{children}</div>
+    </section>
   )
 }
