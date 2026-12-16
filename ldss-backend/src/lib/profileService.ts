@@ -22,6 +22,7 @@ export interface ProfileVersionHistoryItem {
   ci: number;
   cr: number;
   isValid: boolean;
+  createdAt: string;
   weights: ActiveProfile["weights"];
   pairs: PairInput[];
 }

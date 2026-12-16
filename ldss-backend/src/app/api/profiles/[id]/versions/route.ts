@@ -1,7 +1,12 @@
 import { NextResponse } from 'next/server';
 import { getAdminSession } from '@/lib/auth';
 import { applyCorsHeaders, handlePreflight } from '@/lib/cors';
-import { ProfileService } from '@/lib/profileService';
+import {
+  ProfileNotFoundError,
+  ProfileService,
+  ProfileValidationError,
+  ProfileVersionActivationError,
+} from '@/lib/profileService';
 import { SupabaseRepositories } from '@/lib/supabaseRepositories';
 
 const repositories = new SupabaseRepositories();
@@ -113,11 +118,33 @@ export async function POST(
       origin,
     );
   } catch (error) {
-    const message =
-      error instanceof Error ? error.message : 'Gagal memproses versi profil';
-    const status = message.toLowerCase().includes('not found') ? 404 : 400;
+    if (error instanceof ProfileVersionActivationError) {
+      return applyCorsHeaders(
+        NextResponse.json(
+          { error: error.message, ...error.result },
+          { status: 400 },
+        ),
+        origin,
+      );
+    }
+    if (error instanceof ProfileNotFoundError) {
+      return applyCorsHeaders(
+        NextResponse.json({ error: error.message }, { status: 404 }),
+        origin,
+      );
+    }
+    if (error instanceof ProfileValidationError) {
+      return applyCorsHeaders(
+        NextResponse.json({ error: error.message }, { status: 400 }),
+        origin,
+      );
+    }
+    console.error('Failed to create profile version:', error);
     return applyCorsHeaders(
-      NextResponse.json({ error: message }, { status }),
+      NextResponse.json(
+        { error: 'Gagal menyimpan versi profil' },
+        { status: 500 },
+      ),
       origin,
     );
   }

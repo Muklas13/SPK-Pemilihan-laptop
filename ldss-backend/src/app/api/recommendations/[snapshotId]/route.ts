@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { applyCorsHeaders, handlePreflight } from "@/lib/cors";
 import {
   DecisionService,
   RecommendationValidationError,
@@ -13,26 +14,41 @@ const decisionService = new DecisionService(
   repositories,
 );
 
+export function OPTIONS(request: Request) {
+  return handlePreflight(request);
+}
+
 export async function GET(
-  _request: Request,
+  request: Request,
   { params }: { params: Promise<{ snapshotId: string }> },
 ) {
+  const origin = request.headers.get("origin");
   const { snapshotId } = await params;
   try {
-    return NextResponse.json(
-      await decisionService.getSnapshotDetail(snapshotId),
+    return applyCorsHeaders(
+      NextResponse.json(await decisionService.getSnapshotDetail(snapshotId)),
+      origin,
     );
   } catch (error) {
     if (error instanceof RecommendationValidationError) {
-      return NextResponse.json({ error: error.message }, { status: 400 });
+      return applyCorsHeaders(
+        NextResponse.json({ error: error.message }, { status: 400 }),
+        origin,
+      );
     }
     if (error instanceof SnapshotNotFoundError) {
-      return NextResponse.json({ error: error.message }, { status: 404 });
+      return applyCorsHeaders(
+        NextResponse.json({ error: error.message }, { status: 404 }),
+        origin,
+      );
     }
     console.error("Failed to fetch recommendation snapshot", error);
-    return NextResponse.json(
-      { error: "Gagal mengambil detail rekomendasi" },
-      { status: 500 },
+    return applyCorsHeaders(
+      NextResponse.json(
+        { error: "Gagal mengambil detail rekomendasi" },
+        { status: 500 },
+      ),
+      origin,
     );
   }
 }
