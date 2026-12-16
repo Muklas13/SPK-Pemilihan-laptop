@@ -7,7 +7,7 @@ export default function LaptopComparison({ laptops, picked }: { laptops: Laptop[
   if (list.length < 2)
     return (<section className="glass p-7 text-center"><h1 className="text-2xl font-bold">Pilih minimal 2 laptop</h1>
       <p className="mt-2 text-mist/80">Centang dua laptop atau lebih di katalog.</p>
-      <Link to="/" className="neu neu-amber inline-block mt-5">Ke katalog</Link></section>)
+      <Link to="/katalog" className="neu neu-amber inline-block mt-5">Ke katalog</Link></section>)
   return (
     <div className="space-y-4">
       <h1 className="text-3xl font-bold">Perbandingan laptop</h1>

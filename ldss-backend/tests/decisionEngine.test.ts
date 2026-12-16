@@ -118,4 +118,36 @@ describe("Hybrid AHP-SAW decision engine", () => {
     expect(item.scoreDisplay).toBe(item.score.toFixed(4));
     expect(item.rank).toBe(1);
   });
+
+  it("NFR-02 / ST11: evaluates 100 alternatives within 2 seconds", () => {
+    const laptops100: LaptopAlternative[] = Array.from({ length: 100 }, (_, index) => {
+      const base = FIXTURE_LAPTOPS_12[index % FIXTURE_LAPTOPS_12.length];
+      return {
+        laptopId: `L${String(index + 1).padStart(3, "0")}`,
+        model: `${base.model} #${index + 1}`,
+        active: true,
+        rawValues: {
+          C1: (base.rawValues.C1 ?? 8_000_000) + index * 25_000,
+          C2: base.rawValues.C2 ?? 8,
+          C3: (base.rawValues.C3 ?? 3) + (index % 3),
+          C4: base.rawValues.C4 ?? 3,
+          C5: base.rawValues.C5 ?? 2,
+          C6: (base.rawValues.C6 ?? 42) + (index % 10),
+        },
+      };
+    });
+
+    const start = performance.now();
+    const result = calculateSAW(20_000_000, true, ahp.cr, ahp.weights, laptops100);
+    const elapsedMs = performance.now() - start;
+
+    expect(result.status).toBe("OK");
+    if (result.status !== "OK") return;
+    expect(result.items).toHaveLength(100);
+    expect(elapsedMs).toBeLessThan(2000);
+    expect(result.items[0].rank).toBe(1);
+    for (let i = 1; i < result.items.length; i++) {
+      expect(result.items[i - 1].score).toBeGreaterThanOrEqual(result.items[i].score);
+    }
+  });
 });

@@ -13,10 +13,29 @@ export interface ProfileVersionDraft {
   active: boolean;
 }
 
+export interface ProfileVersionHistoryItem {
+  id: number;
+  profileId: number;
+  version: number;
+  active: boolean;
+  lambdaMax: number;
+  ci: number;
+  cr: number;
+  isValid: boolean;
+  createdAt: string;
+  weights: ActiveProfile["weights"];
+  pairs: PairInput[];
+}
+
+export interface CreateProfileVersionOptions {
+  dryRun?: boolean;
+}
+
 export interface ProfileRepository {
   listActiveProfiles(): Promise<ActiveProfile[]>;
   findProfileById(profileId: number): Promise<ProfileRecord | null>;
   createProfile(name: string): Promise<ProfileRecord>;
+  listProfileVersions(profileId: number): Promise<ProfileVersionHistoryItem[]>;
   // Saving an active version must deactivate the prior active version first.
   saveProfileVersion(version: ProfileVersionDraft): Promise<void>;
 }
@@ -78,10 +97,24 @@ export class ProfileService {
     return this.repository.createProfile(normalizedName);
   }
 
+  async getProfileVersions(
+    profileId: number,
+  ): Promise<ProfileVersionHistoryItem[]> {
+    if (!Number.isInteger(profileId) || profileId <= 0) {
+      throw new ProfileValidationError("A valid profile ID is required");
+    }
+    if (!(await this.repository.findProfileById(profileId))) {
+      throw new ProfileNotFoundError(`Profile ${profileId} was not found`);
+    }
+
+    return this.repository.listProfileVersions(profileId);
+  }
+
   async createProfileVersion(
     profileId: number,
     pairs: PairInput[],
     activate: boolean,
+    options?: CreateProfileVersionOptions,
   ): Promise<AhpResult> {
     if (!Number.isInteger(profileId) || profileId <= 0) {
       throw new ProfileValidationError("A valid profile ID is required");
@@ -108,8 +141,14 @@ export class ProfileService {
     }
     toCriterionValues(calculation.weights);
 
+    const apiResult = toApiResult(calculation);
+
+    if (options?.dryRun) {
+      return apiResult;
+    }
+
     if (activate && (calculation.cr > CR_LIMIT || !calculation.isValid)) {
-      throw new ProfileVersionActivationError(toApiResult(calculation));
+      throw new ProfileVersionActivationError(apiResult);
     }
 
     await this.repository.saveProfileVersion({
@@ -119,6 +158,6 @@ export class ProfileService {
       active: activate,
     });
 
-    return toApiResult(calculation);
+    return apiResult;
   }
 }

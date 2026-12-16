@@ -1,38 +1,50 @@
-import { NextResponse } from 'next/server';
-import { supabase } from '@/lib/db';
-import { getAdminSession } from '@/lib/auth';
+import { NextResponse } from "next/server";
+import { getAdminSession } from "@/lib/auth";
+import { applyCorsHeaders, handlePreflight } from "@/lib/cors";
+import { SupabaseRepositories } from "@/lib/supabaseRepositories";
 
-export async function GET() {
+export async function OPTIONS(request: Request) {
+  return handlePreflight(request);
+}
+
+export async function GET(request: Request) {
+  const origin = request.headers.get("origin");
   const session = await getAdminSession();
   if (!session) {
-    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-  }
-
-  const [laptopsRes, criteriaRes, profilesRes, snapshotsRes] = await Promise.all([
-    supabase.from('laptops').select('id, active'),
-    supabase.from('criteria').select('code', { count: 'exact', head: true }),
-    supabase
-      .from('profile_versions')
-      .select('id, profile_id, version, cr, active, profiles(name)')
-      .eq('active', true),
-    supabase.from('result_snapshots').select('id', { count: 'exact', head: true }),
-  ]);
-
-  if (laptopsRes.error || criteriaRes.error || profilesRes.error || snapshotsRes.error) {
-    return NextResponse.json(
-      { error: 'Gagal mengambil ringkasan dashboard' },
-      { status: 500 }
+    return applyCorsHeaders(
+      NextResponse.json({ error: "Unauthorized" }, { status: 401 }),
+      origin,
     );
   }
 
-  const allLaptops = laptopsRes.data || [];
-  const activeLaptopsCount = allLaptops.filter((l) => l.active).length;
+  try {
+    const repo = new SupabaseRepositories();
+    const [activeLaptops, activeProfiles] = await Promise.all([
+      repo.listActiveWithSources(),
+      repo.listActiveProfiles(),
+    ]);
 
-  return NextResponse.json({
-    total_laptops: allLaptops.length,
-    active_laptops: activeLaptopsCount,
-    total_criteria: criteriaRes.count || 0,
-    active_profile_versions: profilesRes.data || [],
-    total_snapshots: snapshotsRes.count || 0,
-  });
+    const validProfiles = activeProfiles.filter((profile) => profile.isValid);
+
+    return applyCorsHeaders(
+      NextResponse.json({
+        activeLaptops: activeLaptops.length,
+        validProfiles: validProfiles.length,
+      }),
+      origin,
+    );
+  } catch (error) {
+    return applyCorsHeaders(
+      NextResponse.json(
+        {
+          message:
+            error instanceof Error
+              ? error.message
+              : "Failed to load dashboard summary",
+        },
+        { status: 500 },
+      ),
+      origin,
+    );
+  }
 }

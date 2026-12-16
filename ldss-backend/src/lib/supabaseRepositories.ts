@@ -19,6 +19,7 @@ import type {
 import type {
   ProfileRepository,
   ProfileVersionDraft,
+  ProfileVersionHistoryItem,
 } from "./profileService";
 
 const CRITERIA: readonly CriterionCode[] = ["C1", "C2", "C3", "C4", "C5", "C6"];
@@ -27,10 +28,12 @@ interface ProfileVersionRow {
   id: number;
   profile_id: number;
   version: number;
+  active?: boolean;
   lambda_max: number;
   ci: number;
   cr: number;
   is_valid: boolean;
+  created_at?: string;
 }
 
 interface ProfileRow {
@@ -45,6 +48,17 @@ interface CriterionWeightRow {
   weight: number;
 }
 
+interface PairComparisonRow {
+  profile_version_id: number;
+  criterion_i: CriterionCode;
+  criterion_j: CriterionCode;
+  value: number;
+}
+
+interface CriteriaVersionRow {
+  conversion_version: string | null;
+}
+
 interface LaptopSourceRow {
   laptop_id: EntityId;
   kind: string;
@@ -56,12 +70,12 @@ interface LaptopRow {
   id: EntityId;
   model: string;
   active: boolean;
-  price: number | null;
-  ram_gb: number | null;
-  cpu_score: number | null;
-  storage_gb: number | null;
-  gpu_score: number | null;
-  battery_wh: number | null;
+  price: number | string | null;
+  ram_gb: number | string | null;
+  cpu_score: number | string | null;
+  storage_gb: number | string | null;
+  gpu_score: number | string | null;
+  battery_wh: number | string | null;
   laptop_sources: LaptopSourceRow[] | null;
 }
 
@@ -98,6 +112,21 @@ function throwOnDatabaseError(
   if (error) {
     throw new Error(`${operation}: ${error.message}`);
   }
+}
+
+function toFiniteNumber(
+  raw: number | string | null | undefined,
+  fieldLabel: string,
+  laptopId: EntityId,
+): number {
+  if (raw === null || raw === undefined || raw === "") {
+    throw new Error(`Missing numeric value for ${fieldLabel} on laptop ${String(laptopId)}`);
+  }
+  const parsed = typeof raw === "number" ? raw : Number(raw);
+  if (!Number.isFinite(parsed)) {
+    throw new Error(`Invalid numeric value for ${fieldLabel} on laptop ${String(laptopId)}`);
+  }
+  return parsed;
 }
 
 function mapWeights(rows: CriterionWeightRow[]): CriterionValues {
@@ -180,6 +209,23 @@ function mapCriterionWeights(
 export class SupabaseRepositories
   implements ProfileRepository, LaptopRepository, SnapshotRepository
 {
+  private async getActiveConversionVersion(): Promise<string> {
+    const { data, error } = await supabase
+      .from("criteria")
+      .select("conversion_version")
+      .not("conversion_version", "is", null)
+      .limit(1)
+      .maybeSingle();
+    throwOnDatabaseError(error, "Failed to fetch conversion version from criteria");
+
+    const version = (data as CriteriaVersionRow | null)?.conversion_version?.trim();
+    if (!version) {
+      throw new Error("Active conversion_version not found in criteria table");
+    }
+
+    return version;
+  }
+
   async listActiveProfiles(): Promise<ActiveProfile[]> {
     const { data: versionData, error: versionError } = await supabase
       .from("profile_versions")
@@ -196,12 +242,14 @@ export class SupabaseRepositories
     const [
       { data: profileData, error: profileError },
       { data: weightData, error: weightError },
+      conversionVersion,
     ] = await Promise.all([
       supabase.from("profiles").select("id, name, created_at").in("id", profileIds),
       supabase
         .from("criterion_weights")
         .select("profile_version_id, criterion_code, weight")
         .in("profile_version_id", versionIds),
+      this.getActiveConversionVersion(),
     ]);
     throwOnDatabaseError(profileError, "Failed to fetch active profiles");
     throwOnDatabaseError(weightError, "Failed to fetch active profile weights");
@@ -235,9 +283,74 @@ export class SupabaseRepositories
         lambdaMax: Number(version.lambda_max),
         ci: Number(version.ci),
         isValid: version.is_valid,
-        conversionVersion: "v1.0",
+        conversionVersion,
       };
     });
+  }
+
+  async listProfileVersions(
+    profileId: number,
+  ): Promise<ProfileVersionHistoryItem[]> {
+    const { data: versionData, error: versionError } = await supabase
+      .from("profile_versions")
+      .select(
+        "id, profile_id, version, active, lambda_max, ci, cr, is_valid, created_at",
+      )
+      .eq("profile_id", profileId)
+      .order("version", { ascending: false });
+    throwOnDatabaseError(versionError, "Failed to fetch profile versions");
+
+    const versions = (versionData ?? []) as ProfileVersionRow[];
+    if (versions.length === 0) return [];
+
+    const versionIds = versions.map((version) => version.id);
+    const [
+      { data: pairData, error: pairError },
+      { data: weightData, error: weightError },
+    ] = await Promise.all([
+      supabase
+        .from("pair_comparisons")
+        .select("profile_version_id, criterion_i, criterion_j, value")
+        .in("profile_version_id", versionIds),
+      supabase
+        .from("criterion_weights")
+        .select("profile_version_id, criterion_code, weight")
+        .in("profile_version_id", versionIds),
+    ]);
+    throwOnDatabaseError(pairError, "Failed to fetch profile pair comparisons");
+    throwOnDatabaseError(weightError, "Failed to fetch profile version weights");
+
+    const pairsByVersion = new Map<number, PairInput[]>();
+    for (const row of (pairData ?? []) as PairComparisonRow[]) {
+      const current = pairsByVersion.get(row.profile_version_id) ?? [];
+      current.push({
+        criterionI: row.criterion_i,
+        criterionJ: row.criterion_j,
+        value: Number(row.value),
+      });
+      pairsByVersion.set(row.profile_version_id, current);
+    }
+
+    const weightsByVersion = new Map<number, CriterionWeightRow[]>();
+    for (const row of (weightData ?? []) as CriterionWeightRow[]) {
+      const current = weightsByVersion.get(row.profile_version_id) ?? [];
+      current.push(row);
+      weightsByVersion.set(row.profile_version_id, current);
+    }
+
+    return versions.map((version) => ({
+      id: version.id,
+      profileId: version.profile_id,
+      version: version.version,
+      active: Boolean(version.active),
+      lambdaMax: Number(version.lambda_max),
+      ci: Number(version.ci),
+      cr: Number(version.cr),
+      isValid: Boolean(version.is_valid),
+      createdAt: version.created_at ?? "",
+      weights: mapWeights(weightsByVersion.get(version.id) ?? []),
+      pairs: pairsByVersion.get(version.id) ?? [],
+    })) as ProfileVersionHistoryItem[];
   }
 
   async findProfileById(profileId: number): Promise<ProfileRecord | null> {
@@ -343,12 +456,12 @@ export class SupabaseRepositories
       model: laptop.model,
       active: laptop.active,
       values: {
-        C1: laptop.price,
-        C2: laptop.ram_gb,
-        C3: laptop.cpu_score,
-        C4: laptop.storage_gb,
-        C5: laptop.gpu_score,
-        C6: laptop.battery_wh,
+        C1: toFiniteNumber(laptop.price, "price", laptop.id),
+        C2: toFiniteNumber(laptop.ram_gb, "ram_gb", laptop.id),
+        C3: toFiniteNumber(laptop.cpu_score, "cpu_score", laptop.id),
+        C4: toFiniteNumber(laptop.storage_gb, "storage_gb", laptop.id),
+        C5: toFiniteNumber(laptop.gpu_score, "gpu_score", laptop.id),
+        C6: toFiniteNumber(laptop.battery_wh, "battery_wh", laptop.id),
       },
       sources: (laptop.laptop_sources ?? []).map(mapLaptopSource),
     }));

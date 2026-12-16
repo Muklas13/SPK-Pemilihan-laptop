@@ -1,54 +1,176 @@
 import { NextResponse } from 'next/server';
-import { supabase } from '../../../../lib/db';
-import { getAdminSession } from '../../../../lib/auth';
+import { supabase } from '@/lib/db';
+import { getAdminSession } from '@/lib/auth';
+import { applyCorsHeaders, handlePreflight } from '@/lib/cors';
 
-export async function GET(_request: Request, { params }: { params: Promise<{ id: string }> }) {
-  const { id } = await params;
-  const { data, error } = await supabase
-    .from('laptops')
-    .select('*, laptop_sources(*)')
-    .eq('id', id)
-    .single();
+const ALLOWED_UPDATE_FIELDS = [
+  'sku',
+  'brand',
+  'model',
+  'price',
+  'ram_gb',
+  'cpu_score',
+  'storage_gb',
+  'gpu_score',
+  'battery_wh',
+  'active',
+] as const;
 
-  if (error || !data) return NextResponse.json({ error: 'Laptop tidak ditemukan' }, { status: 404 });
-  return NextResponse.json({ laptop: data });
+export function OPTIONS(request: Request) {
+  return handlePreflight(request);
 }
 
-export async function PUT(request: Request, { params }: { params: Promise<{ id: string }> }) {
+export async function GET(
+  request: Request,
+  { params }: { params: Promise<{ id: string }> },
+) {
+  const origin = request.headers.get('origin');
+  const { id } = await params;
   const session = await getAdminSession();
-  if (!session) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+
+  let query = supabase
+    .from('laptops')
+    .select('*, laptop_sources(*)')
+    .eq('id', id);
+
+  if (!session) {
+    query = query.eq('active', true);
+  }
+
+  const { data, error } = await query.single();
+
+  if (error || !data) {
+    return applyCorsHeaders(
+      NextResponse.json({ error: 'Laptop tidak ditemukan' }, { status: 404 }),
+      origin,
+    );
+  }
+
+  return applyCorsHeaders(NextResponse.json({ laptop: data }), origin);
+}
+
+export async function PUT(
+  request: Request,
+  { params }: { params: Promise<{ id: string }> },
+) {
+  const origin = request.headers.get('origin');
+  const session = await getAdminSession();
+  if (!session) {
+    return applyCorsHeaders(
+      NextResponse.json({ error: 'Unauthorized' }, { status: 401 }),
+      origin,
+    );
+  }
 
   const { id } = await params;
-  const body = await request.json();
-  const { price, ram_gb, cpu_score, storage_gb, gpu_score, battery_wh } = body;
+  let body: Record<string, unknown>;
+  try {
+    body = await request.json();
+  } catch {
+    return applyCorsHeaders(
+      NextResponse.json({ error: 'Body JSON tidak valid' }, { status: 400 }),
+      origin,
+    );
+  }
 
-  const numericFields = [price, ram_gb, cpu_score, storage_gb, gpu_score, battery_wh];
-  if (numericFields.some((val) => val !== undefined && (typeof val !== 'number' || val <= 0))) {
-    return NextResponse.json({ error: 'Nilai kriteria harus lebih dari 0' }, { status: 400 });
+  const numericFields = [
+    body.price,
+    body.ram_gb,
+    body.cpu_score,
+    body.storage_gb,
+    body.gpu_score,
+    body.battery_wh,
+  ];
+  if (
+    numericFields.some(
+      (val) =>
+        val !== undefined &&
+        (typeof val !== 'number' || Number.isNaN(val) || val <= 0),
+    )
+  ) {
+    return applyCorsHeaders(
+      NextResponse.json(
+        { error: 'Nilai kriteria harus berupa angka lebih dari 0' },
+        { status: 400 },
+      ),
+      origin,
+    );
+  }
+
+  if (body.active !== undefined && typeof body.active !== 'boolean') {
+    return applyCorsHeaders(
+      NextResponse.json({ error: 'Status active harus boolean' }, { status: 400 }),
+      origin,
+    );
+  }
+
+  const updatePayload: Record<string, unknown> = {
+    updated_at: new Date().toISOString(),
+  };
+
+  for (const field of ALLOWED_UPDATE_FIELDS) {
+    if (body[field] !== undefined) {
+      updatePayload[field] = body[field];
+    }
   }
 
   const { data, error } = await supabase
     .from('laptops')
-    .update({ ...body, updated_at: new Date().toISOString() })
+    .update(updatePayload)
     .eq('id', id)
     .select()
     .single();
 
   if (error) {
-    if (error.code === '23505') return NextResponse.json({ error: 'SKU sudah digunakan laptop lain' }, { status: 409 });
-    return NextResponse.json({ error: error.message }, { status: 500 });
+    if (error.code === '23505') {
+      return applyCorsHeaders(
+        NextResponse.json({ error: 'SKU sudah digunakan laptop lain' }, { status: 409 }),
+        origin,
+      );
+    }
+    return applyCorsHeaders(
+      NextResponse.json({ error: error.message }, { status: 500 }),
+      origin,
+    );
   }
 
-  return NextResponse.json({ message: 'Data laptop diperbarui', laptop: data });
+  return applyCorsHeaders(
+    NextResponse.json({ message: 'Data laptop diperbarui', laptop: data }),
+    origin,
+  );
 }
 
-export async function PATCH(request: Request, { params }: { params: Promise<{ id: string }> }) {
+export async function PATCH(
+  request: Request,
+  { params }: { params: Promise<{ id: string }> },
+) {
+  const origin = request.headers.get('origin');
   const session = await getAdminSession();
-  if (!session) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  if (!session) {
+    return applyCorsHeaders(
+      NextResponse.json({ error: 'Unauthorized' }, { status: 401 }),
+      origin,
+    );
+  }
 
   const { id } = await params;
-  const { active } = await request.json();
-  if (typeof active !== 'boolean') return NextResponse.json({ error: 'Status active harus boolean' }, { status: 400 });
+  let body: Record<string, unknown>;
+  try {
+    body = await request.json();
+  } catch {
+    return applyCorsHeaders(
+      NextResponse.json({ error: 'Body JSON tidak valid' }, { status: 400 }),
+      origin,
+    );
+  }
+
+  const { active } = body;
+  if (typeof active !== 'boolean') {
+    return applyCorsHeaders(
+      NextResponse.json({ error: 'Status active harus boolean' }, { status: 400 }),
+      origin,
+    );
+  }
 
   const { data, error } = await supabase
     .from('laptops')
@@ -57,6 +179,18 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
     .select()
     .single();
 
-  if (error) return NextResponse.json({ error: error.message }, { status: 500 });
-  return NextResponse.json({ message: `Laptop ${active ? 'diaktifkan' : 'dinonaktifkan'}`, laptop: data });
+  if (error) {
+    return applyCorsHeaders(
+      NextResponse.json({ error: error.message }, { status: 500 }),
+      origin,
+    );
+  }
+
+  return applyCorsHeaders(
+    NextResponse.json({
+      message: `Laptop ${active ? 'diaktifkan' : 'dinonaktifkan'}`,
+      laptop: data,
+    }),
+    origin,
+  );
 }

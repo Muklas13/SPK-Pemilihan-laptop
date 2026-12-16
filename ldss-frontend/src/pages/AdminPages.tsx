@@ -10,7 +10,7 @@ import AhpMatrixForm from '../components/admin/AhpMatrixForm'
 export default function AdminPages() {
   return (
     <Routes>
-      <Route path="login" element={<AdminLoginForm />} />
+      <Route path="login" element={<div className="min-h-screen grid place-items-center p-4"><AdminLoginForm /></div>} />
       <Route element={<AdminLayout />}>
         <Route index element={<DashboardCards />} />
         <Route path="laptop" element={<LaptopManager />} />

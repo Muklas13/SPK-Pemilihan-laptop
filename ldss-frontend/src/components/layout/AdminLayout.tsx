@@ -1,20 +1,39 @@
-import { Navigate, NavLink, Outlet, useNavigate } from 'react-router-dom'
+import { useState } from 'react'
+import { Link, Navigate, NavLink, Outlet, useNavigate } from 'react-router-dom'
 import { api, isAdminSession } from '../../lib/apiClient'
-const link = ({ isActive }: { isActive: boolean }) => `px-3 py-1.5 rounded-full ${isActive ? 'bg-white/15 font-semibold' : 'hover:bg-white/10'}`
+
+const ITEMS: [string, string, boolean?][] = [
+  ['/admin', 'Dashboard', true], ['/admin/laptop', 'Master laptop'], ['/admin/kriteria', 'Kriteria'], ['/admin/profil', 'Profil AHP'],
+]
+const link = ({ isActive }: { isActive: boolean }) =>
+  `block px-4 py-2.5 rounded-xl transition ${isActive ? 'bg-white/15 font-semibold text-amber shadow-[inset_3px_0_0_var(--color-amber)]' : 'text-mist/85 hover:bg-white/10'}`
+
 // Proteksi rute sisi UI (ST01). Pemeriksaan hak akses yang sebenarnya tetap di server.
 export default function AdminLayout() {
   const nav = useNavigate()
+  const [open, setOpen] = useState(false)
   if (!isAdminSession()) return <Navigate to="/admin/login" replace />
   return (
-    <div className="space-y-5">
-      <div className="glass px-4 py-3 flex flex-wrap items-center gap-2 text-sm">
-        <NavLink to="/admin" end className={link}>Dashboard</NavLink>
-        <NavLink to="/admin/laptop" className={link}>Master laptop</NavLink>
-        <NavLink to="/admin/kriteria" className={link}>Kriteria</NavLink>
-        <NavLink to="/admin/profil" className={link}>Profil AHP</NavLink>
-        <button className="ml-auto pill" onClick={async () => { await api.logout(); nav('/admin/login') }}>Keluar</button>
-      </div>
-      <Outlet />
+    <div className="mx-auto max-w-[1500px] p-3 sm:p-6 lg:grid lg:grid-cols-[250px_1fr] lg:gap-6">
+      <aside className="glass p-4 lg:sticky lg:top-6 lg:self-start lg:min-h-[calc(100vh-3rem)] flex flex-col">
+        <div className="flex items-center justify-between">
+          <span className="flex items-center gap-2 font-display text-lg font-bold">
+            <span aria-hidden className="grid place-items-center w-8 h-8 rounded-lg text-sm" style={{ background: 'linear-gradient(135deg,#f8d36b,#f2a93b)', color: '#1a1330' }}>L</span>
+            LDSS Admin
+          </span>
+          <button className="neu lg:hidden" style={{ padding: '.3rem .8rem' }} aria-expanded={open} aria-controls="menu-admin" onClick={() => setOpen((o) => !o)}>{open ? 'Tutup' : 'Menu'}</button>
+        </div>
+        <div id="menu-admin" className={`${open ? 'flex' : 'hidden'} lg:flex flex-col flex-1`} onClick={() => setOpen(false)}>
+          <nav aria-label="Navigasi admin" className="mt-5 flex flex-col gap-1 text-sm">
+            {ITEMS.map(([to, label, end]) => <NavLink key={to} to={to} end={end} className={link}>{label}</NavLink>)}
+          </nav>
+          <div className="mt-auto pt-6 flex flex-col gap-2 text-sm">
+            <Link to="/" className="neu">Lihat situs</Link>
+            <button className="neu" onClick={async () => { await api.logout(); nav('/admin/login') }}>Keluar</button>
+          </div>
+        </div>
+      </aside>
+      <main className="mt-4 lg:mt-0 min-w-0 space-y-6"><Outlet /></main>
     </div>
   )
 }

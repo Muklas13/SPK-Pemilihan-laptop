@@ -19,6 +19,7 @@ export interface SawItem {
   laptopId: string | number; model?: string
   rawValues: Values; normalizedValues: Values; contributions: Values
   score: number; scoreDisplay: string; rank: number
+  sources?: LaptopSource[] // dikirim API pada detail snapshot (UI-04)
 }
 export interface Snapshot {
   id: string; budget: number; profileName: string; profileVersion: number; conversionVersion: string

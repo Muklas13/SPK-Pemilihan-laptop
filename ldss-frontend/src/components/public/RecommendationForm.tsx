@@ -14,13 +14,15 @@ export default function RecommendationForm({ profiles, busy, serverError, onSubm
     setErr(''); onSubmit(n, profileId || profiles[0].id)
   }
   return (
-    <section id="form-rekomendasi" className="glass p-5 sm:p-7 max-w-xl mx-auto scroll-mt-24">
+    <section id="form-rekomendasi" className="glass p-6 sm:p-8 scroll-mt-28">
       <h2 className="text-2xl font-bold">Cari rekomendasi</h2>
-      <div className="mt-5 space-y-5">
+      <p className="mt-1 text-sm text-mist/70">Dua isian, hasilnya langsung berupa peringkat.</p>
+      <div className="mt-6 space-y-5">
         <div>
           <label htmlFor="budget" className="block mb-1 font-semibold">Anggaran maksimum (Rupiah)</label>
-          <input id="budget" inputMode="numeric" className="field" placeholder="10000000" value={budget}
-            onChange={(e) => setBudget(e.target.value)} aria-invalid={!!err} aria-describedby="budget-err" />
+          <input id="budget" inputMode="numeric" className="field" placeholder="Contoh: 10000000" value={budget}
+            onChange={(e) => setBudget(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && submit()}
+            aria-invalid={!!err} aria-describedby="budget-err" />
           <p id="budget-err" role="alert" className="mt-1 text-sm text-coral min-h-5">{err}</p>
         </div>
         <div>
@@ -28,9 +30,10 @@ export default function RecommendationForm({ profiles, busy, serverError, onSubm
           <select id="profil" className="field" value={profileId || profiles[0]?.id} onChange={(e) => setProfileId(Number(e.target.value))}>
             {profiles.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
           </select>
+          <p className="mt-1 text-xs text-mist/60">Profil menentukan seberapa penting harga, RAM, prosesor, dan lainnya untuk kebutuhanmu.</p>
         </div>
         {serverError && <p role="alert" className="text-coral text-sm">{serverError}</p>}
-        <button className="neu neu-amber w-full" disabled={busy} onClick={submit}>{busy ? 'Menghitung…' : 'Hitung rekomendasi'}</button>
+        <button className="neu neu-amber w-full" style={{ padding: '.85rem 1.2rem' }} disabled={busy} onClick={submit}>{busy ? 'Menghitung…' : 'Hitung rekomendasi'}</button>
       </div>
     </section>
   )

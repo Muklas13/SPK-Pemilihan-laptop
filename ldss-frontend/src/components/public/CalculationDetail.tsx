@@ -17,7 +17,7 @@ export default function CalculationDetail({ snap, laptop, laptopId }: { snap: Sn
         </div>
         {laptop && <p className="mt-3 text-mist/80">{specSummary(laptop)} · <Link className="underline" to={`/laptop/${laptop.id}`}>Lihat spesifikasi lengkap</Link></p>}
         <ul className="mt-3 text-sm text-mist/70">
-          {laptop?.sources.map((s, k) => <li key={k}>Sumber {s.kind}: {s.url} · diambil {s.collectedAt}</li>)}
+          {(item.sources ?? laptop?.sources ?? []).map((s, k) => <li key={k}>Sumber {s.kind}: {s.url} · diambil {s.collectedAt}</li>)}
         </ul>
       </section>
       <div className="tbl-wrap"><table className="tbl">
