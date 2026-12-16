@@ -1,20 +1,42 @@
 import { NextResponse } from 'next/server';
-import { supabase } from '../../../lib/db';
-import { getAdminSession } from '../../../lib/auth';
+import { supabase } from '@/lib/db';
+import { getAdminSession } from '@/lib/auth';
+import { applyCorsHeaders, handlePreflight } from '@/lib/cors';
 
-export async function GET() {
+export function OPTIONS(request: Request) {
+  return handlePreflight(request);
+}
+
+export async function GET(request: Request) {
+  const origin = request.headers.get('origin');
   const { data, error } = await supabase.from('criteria').select('*').order('code', { ascending: true });
-  if (error) return NextResponse.json({ error: error.message }, { status: 500 });
-  return NextResponse.json({ criteria: data });
+  if (error) {
+    return applyCorsHeaders(
+      NextResponse.json({ error: error.message }, { status: 500 }),
+      origin,
+    );
+  }
+  return applyCorsHeaders(NextResponse.json({ criteria: data }), origin);
 }
 
 export async function PUT(request: Request) {
+  const origin = request.headers.get('origin');
   const session = await getAdminSession();
-  if (!session) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  if (!session) {
+    return applyCorsHeaders(
+      NextResponse.json({ error: 'Unauthorized' }, { status: 401 }),
+      origin,
+    );
+  }
 
   try {
     const { code, name, unit, conversion_version } = await request.json();
-    if (!code) return NextResponse.json({ error: 'Kode kriteria (C1-C6) wajib diisi' }, { status: 400 });
+    if (!code) {
+      return applyCorsHeaders(
+        NextResponse.json({ error: 'Kode kriteria (C1-C6) wajib diisi' }, { status: 400 }),
+        origin,
+      );
+    }
 
     const { data, error } = await supabase
       .from('criteria')
@@ -23,9 +45,20 @@ export async function PUT(request: Request) {
       .select()
       .single();
 
-    if (error) return NextResponse.json({ error: error.message }, { status: 500 });
-    return NextResponse.json({ message: 'Kriteria diperbarui', criterion: data });
+    if (error) {
+      return applyCorsHeaders(
+        NextResponse.json({ error: error.message }, { status: 500 }),
+        origin,
+      );
+    }
+    return applyCorsHeaders(
+      NextResponse.json({ message: 'Kriteria diperbarui', criterion: data }),
+      origin,
+    );
   } catch {
-    return NextResponse.json({ error: 'Format request tidak valid' }, { status: 400 });
+    return applyCorsHeaders(
+      NextResponse.json({ error: 'Format request tidak valid' }, { status: 400 }),
+      origin,
+    );
   }
 }

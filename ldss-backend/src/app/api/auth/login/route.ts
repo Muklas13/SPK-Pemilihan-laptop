@@ -1,14 +1,23 @@
 import { NextResponse } from 'next/server';
 import { supabase } from '@/lib/db';
 import { verifyPassword, createSessionToken, COOKIE_NAME } from '@/lib/auth';
+import { applyCorsHeaders, handlePreflight } from '@/lib/cors';
+
+export function OPTIONS(request: Request) {
+  return handlePreflight(request);
+}
 
 export async function POST(request: Request) {
+  const origin = request.headers.get('origin');
   try {
     const { username, password } = await request.json();
     if (!username || !password) {
-      return NextResponse.json(
-        { error: 'Username dan password wajib diisi' },
-        { status: 400 },
+      return applyCorsHeaders(
+        NextResponse.json(
+          { error: 'Username dan password wajib diisi' },
+          { status: 400 },
+        ),
+        origin,
       );
     }
 
@@ -20,9 +29,12 @@ export async function POST(request: Request) {
       .single();
 
     if (error || !admin || !(await verifyPassword(password, admin.password_hash))) {
-      return NextResponse.json(
-        { error: 'Username atau password salah' },
-        { status: 401 },
+      return applyCorsHeaders(
+        NextResponse.json(
+          { error: 'Username atau password salah' },
+          { status: 401 },
+        ),
+        origin,
       );
     }
 
@@ -41,11 +53,14 @@ export async function POST(request: Request) {
       maxAge: 86400,
     });
 
-    return response;
+    return applyCorsHeaders(response, origin);
   } catch {
-    return NextResponse.json(
-      { error: 'Terjadi kesalahan pada server' },
-      { status: 500 },
+    return applyCorsHeaders(
+      NextResponse.json(
+        { error: 'Terjadi kesalahan pada server' },
+        { status: 500 },
+      ),
+      origin,
     );
   }
 }
