@@ -42,6 +42,7 @@ export async function POST(request: Request) {
     const token = createSessionToken({ id: admin.id, username: admin.username });
     const response = NextResponse.json({
       message: 'Login berhasil',
+      token,
       admin: { id: admin.id, username: admin.username },
     });
 
