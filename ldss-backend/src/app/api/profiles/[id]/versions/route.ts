@@ -21,7 +21,7 @@ export async function GET(
   { params }: { params: Promise<{ id: string }> },
 ) {
   const origin = request.headers.get('origin');
-  const session = await getAdminSession();
+  const session = await getAdminSession(request);
   if (!session) {
     return applyCorsHeaders(
       NextResponse.json({ error: 'Unauthorized' }, { status: 401 }),
@@ -74,7 +74,7 @@ export async function POST(
   { params }: { params: Promise<{ id: string }> },
 ) {
   const origin = request.headers.get('origin');
-  const session = await getAdminSession();
+  const session = await getAdminSession(request);
   if (!session) {
     return applyCorsHeaders(
       NextResponse.json({ error: 'Unauthorized' }, { status: 401 }),

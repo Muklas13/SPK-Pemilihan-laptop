@@ -21,7 +21,7 @@ export async function GET(request: Request) {
 
 export async function PUT(request: Request) {
   const origin = request.headers.get('origin');
-  const session = await getAdminSession();
+  const session = await getAdminSession(request);
   if (!session) {
     return applyCorsHeaders(
       NextResponse.json({ error: 'Unauthorized' }, { status: 401 }),

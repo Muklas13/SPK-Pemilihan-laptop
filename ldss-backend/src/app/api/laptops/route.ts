@@ -13,7 +13,7 @@ export async function GET(request: Request) {
   const includeInactive = searchParams.get('all') === 'true';
 
   if (includeInactive) {
-    const session = await getAdminSession();
+    const session = await getAdminSession(request);
     if (!session) {
       return applyCorsHeaders(
         NextResponse.json(
@@ -46,7 +46,7 @@ export async function GET(request: Request) {
 
 export async function POST(request: Request) {
   const origin = request.headers.get('origin');
-  const session = await getAdminSession();
+  const session = await getAdminSession(request);
   if (!session) {
     return applyCorsHeaders(
       NextResponse.json(

@@ -26,7 +26,7 @@ export async function GET(
 ) {
   const origin = request.headers.get('origin');
   const { id } = await params;
-  const session = await getAdminSession();
+  const session = await getAdminSession(request);
 
   let query = supabase
     .from('laptops')
@@ -54,7 +54,7 @@ export async function PUT(
   { params }: { params: Promise<{ id: string }> },
 ) {
   const origin = request.headers.get('origin');
-  const session = await getAdminSession();
+  const session = await getAdminSession(request);
   if (!session) {
     return applyCorsHeaders(
       NextResponse.json({ error: 'Unauthorized' }, { status: 401 }),
@@ -145,7 +145,7 @@ export async function PATCH(
   { params }: { params: Promise<{ id: string }> },
 ) {
   const origin = request.headers.get('origin');
-  const session = await getAdminSession();
+  const session = await getAdminSession(request);
   if (!session) {
     return applyCorsHeaders(
       NextResponse.json({ error: 'Unauthorized' }, { status: 401 }),
