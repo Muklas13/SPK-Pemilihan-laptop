@@ -14,7 +14,11 @@ async function http<T>(path: string, init?: RequestInit): Promise<T> {
   try {
     res = await fetch(BASE + path, {
       credentials: 'include', ...init,
-      headers: { ...(init?.body ? { 'Content-Type': 'application/json' } : {}), ...init?.headers }, // GET tanpa header khusus = tanpa preflight CORS
+      headers: { // tanpa token & tanpa body = tanpa preflight CORS (permintaan publik tetap sederhana)
+        ...(init?.body ? { 'Content-Type': 'application/json' } : {}),
+        ...(sessionStorage.getItem('ldss_admin_token') ? { Authorization: `Bearer ${sessionStorage.getItem('ldss_admin_token')}` } : {}),
+        ...init?.headers,
+      },
     })
   } catch { // jaringan putus, server mati, atau diblokir CORS
     throw new ApiError(0, `Tidak bisa terhubung ke server (${BASE || 'alamat API belum diisi'}). Pastikan backend sedang jalan dan mengizinkan alamat frontend ini (CORS).`)
@@ -22,7 +26,7 @@ async function http<T>(path: string, init?: RequestInit): Promise<T> {
   if (!res.ok) {
     const body = await res.json().catch(() => ({}))
     if (res.status === 401 && !path.includes('/auth/login')) { // sesi habis -> paksa login ulang
-      sessionStorage.removeItem('ldss_admin')
+      clearAdminSession() // token ditolak atau kedaluwarsa: hapus sesi dan token
       if (location.pathname.startsWith('/admin') && !location.pathname.startsWith('/admin/login')) location.assign('/admin/login')
     }
     throw new ApiError(res.status, body.error ?? body.message ?? 'Permintaan gagal. Coba lagi sebentar lagi.', body)
@@ -55,6 +59,8 @@ const realProfileId = async (): Promise<number> => { // profil yang dipilih admi
 }
 const snapshots = new Map<string, Snapshot>()
 const SESSION_KEY = 'ldss_admin'
+const TOKEN_KEY = 'ldss_admin_token' // Bearer token (cadangan saat cookie lintas domain diblokir browser)
+const clearAdminSession = () => { sessionStorage.removeItem(SESSION_KEY); sessionStorage.removeItem(TOKEN_KEY) }
 
 export const isAdminSession = () => sessionStorage.getItem(SESSION_KEY) === '1'
 
@@ -93,13 +99,18 @@ export const api = {
   },
   // ---------- admin ----------
   async login(username: string, password: string): Promise<void> {
-    if (!USE_MOCK) { await http('/api/auth/login', { method: 'POST', body: JSON.stringify({ username, password }) }); sessionStorage.setItem(SESSION_KEY, '1'); return }
+    if (!USE_MOCK) {
+      clearAdminSession() // buang token lama sebelum mencoba masuk
+      const r = await http<{ token?: string }>('/api/auth/login', { method: 'POST', body: JSON.stringify({ username, password }) })
+      if (r.token) sessionStorage.setItem(TOKEN_KEY, r.token) // Authorization: Bearer dipakai di semua permintaan berikutnya
+      sessionStorage.setItem(SESSION_KEY, '1'); return
+    }
     if (username === 'admin' && password === 'admin123') { sessionStorage.setItem(SESSION_KEY, '1'); return delay(undefined) }
     throw new ApiError(401, 'Username atau password salah.') // pesan umum (FR-01)
   },
   async logout(): Promise<void> {
     if (!USE_MOCK) await http('/api/auth/logout', { method: 'POST' }).catch(() => {})
-    sessionStorage.removeItem(SESSION_KEY)
+    clearAdminSession()
   },
   async getSummary(): Promise<DashboardSummary> {
     if (!USE_MOCK) {
