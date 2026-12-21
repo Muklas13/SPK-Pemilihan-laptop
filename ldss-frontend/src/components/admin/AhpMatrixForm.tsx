@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { api } from '../../lib/apiClient'
 import { useAsync } from '../../lib/useAsync'
 import type { AhpResult, PairInput, ProfileVersion } from '../../types/api'
-import { CODES, CRITERIA_META } from '../../lib/formatters'
+import { CODES, CRITERIA_META, tanggalWaktu } from '../../lib/formatters'
 
 // Skala Saaty: 1/9..1/2, 1, 2..9. Nilai kebalikan di sisi bawah matriks diisi otomatis (1/x).
 const SCALE = [...[9, 8, 7, 6, 5, 4, 3, 2].map((n) => ({ v: 1 / n, t: `1/${n}` })), { v: 1, t: '1' }, ...[2, 3, 4, 5, 6, 7, 8, 9].map((n) => ({ v: n, t: String(n) }))]
@@ -93,7 +93,7 @@ export default function AhpMatrixForm() {
           <div className="tbl-wrap mt-3"><table className="tbl">
             <thead><tr><th>Versi</th><th>Status</th><th>CI</th><th>CR</th><th>Tanggal</th><th>Aksi</th></tr></thead>
             <tbody>{(vers.data ?? []).map((v) => (
-              <tr key={v.id} className={v.active ? 'top' : ''}><td>v{v.version}</td><td>{v.active ? 'Aktif' : 'Arsip'}</td><td>{v.ci.toFixed(6)}</td><td>{v.cr.toFixed(8)}</td><td>{v.createdAt}</td>
+              <tr key={v.id} className={v.active ? 'top' : ''}><td>v{v.version}</td><td>{v.active ? 'Aktif' : 'Arsip'}</td><td>{v.ci.toFixed(6)}</td><td>{v.cr.toFixed(8)}</td><td>{tanggalWaktu(v.createdAt)}</td>
                 <td>{v.pairs ? <button className="underline" onClick={() => load(v)}>Muat ke form</button> : '—'}</td></tr>))}</tbody>
           </table></div>)}
       </section>
