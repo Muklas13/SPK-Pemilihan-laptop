@@ -26,3 +26,13 @@ export const tanggalPendek = (iso?: string) => {
   return d && !Number.isNaN(d.getTime()) ? d.toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }) : '—'
 }
 export const MAX_COMPARE = 4
+// Stempel waktu dari database (mis. 2026-12-20T06:05:17.121153, tanpa zona) dianggap UTC, ditampilkan dalam WIB.
+export const tanggalWaktu = (iso?: string) => {
+  if (!iso) return '—'
+  if (!iso.includes('T')) return tanggalPendek(iso) // hanya tanggal
+  let s = iso.replace(/(\.\d{3})\d+/, '$1') // potong pecahan detik berlebih agar aman di Safari
+  if (!/(Z|[+-]\d{2}:?\d{2})$/.test(s)) s += 'Z'
+  const d = new Date(s)
+  if (Number.isNaN(d.getTime())) return iso
+  return d.toLocaleString('id-ID', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Jakarta' }) + ' WIB'
+}
