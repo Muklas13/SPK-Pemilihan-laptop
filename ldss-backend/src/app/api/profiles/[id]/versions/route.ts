@@ -6,6 +6,7 @@ import {
   ProfileService,
   ProfileValidationError,
   ProfileVersionActivationError,
+  ProfileVersionConflictError,
   WeightingMethodPersistenceError,
 } from '@/lib/profileService';
 import { SupabaseRepositories } from '@/lib/supabaseRepositories';
@@ -106,7 +107,7 @@ export async function POST(
     if (!payload || typeof payload !== 'object' || Array.isArray(payload)) {
       throw new ProfileValidationError('Body harus berupa objek JSON.');
     }
-    const { dryRun, activate, active, pairs, weightingMethod } = payload as Record<string, unknown>;
+    const { dryRun, activate, active, pairs, weightingMethod, expectedActiveVersionId } = payload as Record<string, unknown>;
     if ([dryRun, activate, active].some((flag) => flag !== undefined && typeof flag !== 'boolean')) {
       throw new ProfileValidationError('dryRun dan activate harus berupa boolean.');
     }
@@ -114,12 +115,23 @@ export async function POST(
         weightingMethod !== 'GEOMETRIC_MEAN') {
       throw new ProfileValidationError('Metode pembobotan tidak dikenali.');
     }
+    if (
+      expectedActiveVersionId !== undefined &&
+      expectedActiveVersionId !== null &&
+      (!Number.isInteger(expectedActiveVersionId) || (expectedActiveVersionId as number) <= 0)
+    ) {
+      throw new ProfileValidationError('expectedActiveVersionId harus berupa integer positif atau null.');
+    }
 
     const result = await profileService.createProfileVersion(
       profileId,
       Array.isArray(pairs) ? pairs : [],
       (activate ?? active) === true,
-      { dryRun: dryRun === true, weightingMethod },
+      {
+        dryRun: dryRun === true,
+        weightingMethod,
+        expectedActiveVersionId: expectedActiveVersionId as number | null | undefined,
+      },
     );
 
     return applyCorsHeaders(
@@ -127,7 +139,10 @@ export async function POST(
       origin,
     );
   } catch (error) {
-    if (error instanceof WeightingMethodPersistenceError) {
+    if (
+      error instanceof WeightingMethodPersistenceError ||
+      error instanceof ProfileVersionConflictError
+    ) {
       return applyCorsHeaders(
         NextResponse.json({ error: error.message }, { status: 409 }),
         origin,

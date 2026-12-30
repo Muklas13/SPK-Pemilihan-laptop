@@ -11,6 +11,7 @@ export interface ProfileVersionDraft {
   pairs: PairInput[];
   calculation: AHPResult;
   active: boolean;
+  expectedActiveVersionId?: number | null;
 }
 
 export interface ProfileVersionHistoryItem {
@@ -31,20 +32,29 @@ export interface ProfileVersionHistoryItem {
 export interface CreateProfileVersionOptions {
   dryRun?: boolean;
   weightingMethod?: WeightingMethod;
+  expectedActiveVersionId?: number | null;
 }
 
 export interface ProfileRepository {
+  readonly supportsWeightingMethodPersistence?: boolean;
   listActiveProfiles(): Promise<ActiveProfile[]>;
   findProfileById(profileId: number): Promise<ProfileRecord | null>;
   createProfile(name: string): Promise<ProfileRecord>;
   listProfileVersions(profileId: number): Promise<ProfileVersionHistoryItem[]>;
-  // Saving an active version must deactivate the prior active version first.
-  saveProfileVersion(version: ProfileVersionDraft): Promise<void>;
+  // Saving an active version must deactivate the prior active version atomically.
+  saveProfileVersion(version: ProfileVersionDraft): Promise<number | void>;
+  activateProfileVersion?(
+    profileId: number,
+    targetVersionId: number,
+    expectedActiveVersionId: number | null,
+  ): Promise<number>;
 }
 
 export class ProfileValidationError extends Error {}
 
 export class ProfileNotFoundError extends Error {}
+
+export class ProfileVersionConflictError extends Error {}
 
 export class ProfileVersionActivationError extends ProfileValidationError {
   constructor(readonly result: AhpResult) {
@@ -114,7 +124,10 @@ export class ProfileService {
     if (activate && !calculation.isValid) {
       throw new ProfileVersionActivationError(apiResult);
     }
-    if (calculation.weightingMethod === "GEOMETRIC_MEAN") {
+    if (
+      calculation.weightingMethod === "GEOMETRIC_MEAN" &&
+      this.repository.supportsWeightingMethodPersistence !== true
+    ) {
       throw new WeightingMethodPersistenceError(
         "Geometric Mean belum dapat disimpan atau diaktifkan sampai skema versi profil mendukung penanda metode.",
       );
@@ -125,8 +138,38 @@ export class ProfileService {
       pairs,
       calculation,
       active: activate,
+      expectedActiveVersionId: options?.expectedActiveVersionId,
     });
 
     return apiResult;
+  }
+
+  async activateExistingVersion(
+    profileId: number,
+    targetVersionId: number,
+    expectedActiveVersionId: number | null,
+  ): Promise<number> {
+    if (!Number.isInteger(profileId) || profileId <= 0) {
+      throw new ProfileValidationError("A valid profile ID is required");
+    }
+    if (!Number.isInteger(targetVersionId) || targetVersionId <= 0) {
+      throw new ProfileValidationError("A valid target version ID is required");
+    }
+    if (
+      expectedActiveVersionId !== null &&
+      (!Number.isInteger(expectedActiveVersionId) || expectedActiveVersionId <= 0)
+    ) {
+      throw new ProfileValidationError("expectedActiveVersionId must be a positive integer or null");
+    }
+    if (!this.repository.activateProfileVersion) {
+      throw new WeightingMethodPersistenceError(
+        "Aktivasi atomik berdasarkan ID versi belum didukung oleh repository ini.",
+      );
+    }
+    return this.repository.activateProfileVersion(
+      profileId,
+      targetVersionId,
+      expectedActiveVersionId,
+    );
   }
 }
