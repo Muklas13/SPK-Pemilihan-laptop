@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { getAdminSession } from "@/lib/auth";
 import { applyCorsHeaders, handlePreflight } from "@/lib/cors";
 import {
   ActiveProfileNotFoundError,
@@ -42,14 +43,15 @@ export async function POST(request: Request) {
     );
   }
 
-  const { budget, profileId } = payload as CreateRecommendationPayload;
+  const { budget, profileId, dryRun, profileVersionId } = payload as CreateRecommendationPayload;
   if (
     typeof budget !== "number" ||
     !Number.isFinite(budget) ||
     budget <= 0 ||
     typeof profileId !== "number" ||
     !Number.isInteger(profileId) ||
-    profileId <= 0
+    profileId <= 0 ||
+    (dryRun !== undefined && typeof dryRun !== "boolean")
   ) {
     return applyCorsHeaders(
       NextResponse.json(
@@ -61,10 +63,17 @@ export async function POST(request: Request) {
   }
 
   try {
-    const snapshot = await decisionService.generateRecommendation(
-      budget,
-      profileId,
-    );
+    if (dryRun === true) {
+      if (!(await getAdminSession(request))) {
+        return applyCorsHeaders(NextResponse.json({ error: "Sesi administrator diperlukan." }, { status: 401 }), origin);
+      }
+      if (typeof profileVersionId !== "number" || !Number.isInteger(profileVersionId) || profileVersionId <= 0) {
+        return applyCorsHeaders(NextResponse.json({ error: "Versi profil wajib valid." }, { status: 400 }), origin);
+      }
+      const preview = await decisionService.simulateRecommendation(budget, profileId, profileVersionId);
+      return applyCorsHeaders(NextResponse.json(preview), origin);
+    }
+    const snapshot = await decisionService.generateRecommendation(budget, profileId);
     return applyCorsHeaders(NextResponse.json(snapshot), origin);
   } catch (error) {
     if (error instanceof RecommendationValidationError) {

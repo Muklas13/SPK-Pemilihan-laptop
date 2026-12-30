@@ -13,7 +13,7 @@ export function getAllowedOrigins(): string[] {
   const envOrigins = raw
     .split(',')
     .map((item) => item.trim())
-    .filter(Boolean);
+    .filter((item) => Boolean(item) && item !== '*');
 
   return envOrigins.length > 0 ? envOrigins : DEFAULT_DEV_ORIGINS;
 }
@@ -24,7 +24,7 @@ export function applyCorsHeaders<T extends Response>(
 ): T {
   const allowedOrigins = getAllowedOrigins();
   const matchedOrigin =
-    requestOrigin && allowedOrigins.includes(requestOrigin)
+    requestOrigin && requestOrigin !== '*' && allowedOrigins.includes(requestOrigin)
       ? requestOrigin
       : null;
 

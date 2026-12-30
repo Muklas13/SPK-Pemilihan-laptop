@@ -16,11 +16,16 @@ import type {
   LaptopRepository,
   SnapshotRepository,
 } from "./decisionService";
-import type {
-  ProfileRepository,
-  ProfileVersionDraft,
-  ProfileVersionHistoryItem,
+import {
+  ProfileNotFoundError,
+  ProfileValidationError,
+  ProfileVersionConflictError,
+  WeightingMethodPersistenceError,
+  type ProfileRepository,
+  type ProfileVersionDraft,
+  type ProfileVersionHistoryItem,
 } from "./profileService";
+import { criterionValues, type WeightingMethod } from "./decisionEngine";
 
 const CRITERIA: readonly CriterionCode[] = ["C1", "C2", "C3", "C4", "C5", "C6"];
 
@@ -29,6 +34,7 @@ interface ProfileVersionRow {
   profile_id: number;
   version: number;
   active?: boolean;
+  weighting_method?: WeightingMethod | null;
   lambda_max: number;
   ci: number;
   cr: number;
@@ -103,6 +109,36 @@ interface ResultItemRow {
   score: number;
   score_display: string;
   rank: number;
+}
+
+function normalizeWeightingMethod(
+  raw: string | null | undefined,
+): WeightingMethod {
+  return raw === "GEOMETRIC_MEAN" ? "GEOMETRIC_MEAN" : "COLUMN_MEAN";
+}
+
+function throwMappedRpcError(
+  error: { code?: string; message: string } | null,
+  operation: string,
+): void {
+  if (!error) return;
+  if (error.code === "40001") {
+    throw new ProfileVersionConflictError(
+      "Versi profil aktif berubah secara bersamaan; muat ulang sebelum mengaktifkan.",
+    );
+  }
+  if (error.code === "23514" || error.code === "22023") {
+    throw new ProfileValidationError(error.message);
+  }
+  if (error.code === "P0002") {
+    throw new ProfileNotFoundError(error.message);
+  }
+  if (error.code === "42883") {
+    throw new WeightingMethodPersistenceError(
+      "Fungsi penyimpanan versi profil belum tersedia pada database. Perbarui skema database terlebih dahulu.",
+    );
+  }
+  throw new Error(`${operation}: ${error.message}`);
 }
 
 function throwOnDatabaseError(
@@ -226,10 +262,12 @@ export class SupabaseRepositories
     return version;
   }
 
+  readonly supportsWeightingMethodPersistence = true;
+
   async listActiveProfiles(): Promise<ActiveProfile[]> {
     const { data: versionData, error: versionError } = await supabase
       .from("profile_versions")
-      .select("id, profile_id, version, lambda_max, ci, cr, is_valid")
+      .select("id, profile_id, version, weighting_method, lambda_max, ci, cr, is_valid")
       .eq("active", true)
       .order("profile_id", { ascending: true });
     throwOnDatabaseError(versionError, "Failed to fetch active profile versions");
@@ -278,6 +316,7 @@ export class SupabaseRepositories
         name: profile.name,
         versionId: version.id,
         version: version.version,
+        weightingMethod: normalizeWeightingMethod(version.weighting_method),
         cr: Number(version.cr),
         weights: mapWeights(weightsByVersion.get(version.id) ?? []),
         lambdaMax: Number(version.lambda_max),
@@ -294,7 +333,7 @@ export class SupabaseRepositories
     const { data: versionData, error: versionError } = await supabase
       .from("profile_versions")
       .select(
-        "id, profile_id, version, active, lambda_max, ci, cr, is_valid, created_at",
+        "id, profile_id, version, active, weighting_method, lambda_max, ci, cr, is_valid, created_at",
       )
       .eq("profile_id", profileId)
       .order("version", { ascending: false });
@@ -342,6 +381,7 @@ export class SupabaseRepositories
       id: version.id,
       profileId: version.profile_id,
       version: version.version,
+      weightingMethod: normalizeWeightingMethod(version.weighting_method),
       active: Boolean(version.active),
       lambdaMax: Number(version.lambda_max),
       ci: Number(version.ci),
@@ -387,81 +427,115 @@ export class SupabaseRepositories
     };
   }
 
-  async saveProfileVersion(input: ProfileVersionDraft): Promise<void> {
-    const { data: latestData, error: latestError } = await supabase
-      .from("profile_versions")
-      .select("version")
-      .eq("profile_id", input.profileId)
-      .order("version", { ascending: false })
-      .limit(1)
-      .maybeSingle();
-    throwOnDatabaseError(latestError, "Failed to read latest profile version");
+  async saveProfileVersion(input: ProfileVersionDraft): Promise<number> {
+    const pairsPayload = input.pairs.map((pair) => ({
+      criterion_i: pair.criterionI,
+      criterion_j: pair.criterionJ,
+      value: pair.value,
+    }));
+    const weightsPayload = criterionValues(input.calculation.weights);
 
-    const nextVersion = Number((latestData as { version: number } | null)?.version ?? 0) + 1;
-    const { data: versionData, error: versionError } = await supabase
-      .from("profile_versions")
-      .insert({
-        profile_id: input.profileId,
-        version: nextVersion,
-        active: false,
-        lambda_max: input.calculation.lambdaMax,
-        ci: input.calculation.ci,
-        cr: input.calculation.cr,
-        is_valid: input.calculation.isValid,
-      })
-      .select("id")
-      .single();
-    throwOnDatabaseError(versionError, "Failed to create profile version");
-    if (!versionData) throw new Error("Profile version insert returned no row");
+    const { data: createdId, error: draftError } = await supabase.rpc(
+      "ldss_save_profile_draft",
+      {
+        p_profile_id: input.profileId,
+        p_method: input.calculation.weightingMethod,
+        p_lambda_max: input.calculation.lambdaMax,
+        p_ci: input.calculation.ci,
+        p_cr: input.calculation.cr,
+        p_is_valid: input.calculation.isValid,
+        p_pairs: pairsPayload,
+        p_weights: weightsPayload,
+      },
+    );
+    throwMappedRpcError(draftError, "Failed to save profile draft via RPC");
 
-    const profileVersionId = (versionData as { id: number }).id;
-    const { error: pairError } = await supabase
-      .from("pair_comparisons")
-      .insert(input.pairs.map((pair) => mapPair(pair, profileVersionId)));
-    throwOnDatabaseError(pairError, "Failed to save profile comparisons");
+    const newVersionId = Number(createdId);
+    if (!Number.isInteger(newVersionId) || newVersionId <= 0) {
+      throw new Error("RPC ldss_save_profile_draft did not return a valid version ID");
+    }
 
-    const { error: weightsError } = await supabase
-      .from("criterion_weights")
-      .insert(mapCriterionWeights(input.calculation.weights, profileVersionId));
-    throwOnDatabaseError(weightsError, "Failed to save profile weights");
+    if (!input.active) {
+      return newVersionId;
+    }
 
-    if (!input.active) return;
+    let expectedActiveVersionId: number | null;
+    if (input.expectedActiveVersionId !== undefined) {
+      expectedActiveVersionId = input.expectedActiveVersionId;
+    } else {
+      const { data: currentActive, error: activeError } = await supabase
+        .from("profile_versions")
+        .select("id")
+        .eq("profile_id", input.profileId)
+        .eq("active", true)
+        .maybeSingle();
+      throwOnDatabaseError(activeError, "Failed to read current active version");
+      expectedActiveVersionId = currentActive ? Number((currentActive as { id: number }).id) : null;
+    }
 
-    const { error: deactivateError } = await supabase
-      .from("profile_versions")
-      .update({ active: false })
-      .eq("profile_id", input.profileId)
-      .eq("active", true);
-    throwOnDatabaseError(deactivateError, "Failed to deactivate previous profile version");
-
-    const { error: activateError } = await supabase
-      .from("profile_versions")
-      .update({ active: true })
-      .eq("id", profileVersionId);
-    throwOnDatabaseError(activateError, "Failed to activate profile version");
+    return this.activateProfileVersion(
+      input.profileId,
+      newVersionId,
+      expectedActiveVersionId,
+    );
   }
 
-  async listActiveWithSources(): Promise<LaptopForDecision[]> {
-    const { data, error } = await supabase
+  async activateProfileVersion(
+    profileId: number,
+    targetVersionId: number,
+    expectedActiveVersionId: number | null,
+  ): Promise<number> {
+    const { data: activatedId, error: activateError } = await supabase.rpc(
+      "ldss_activate_profile_version",
+      {
+        p_profile_id: profileId,
+        p_target_version_id: targetVersionId,
+        p_expected_active_version_id: expectedActiveVersionId,
+      },
+    );
+    throwMappedRpcError(activateError, "Failed to activate profile version via RPC");
+
+    const versionId = Number(activatedId);
+    if (!Number.isInteger(versionId) || versionId <= 0) {
+      throw new Error("RPC ldss_activate_profile_version did not return a valid version ID");
+    }
+    return versionId;
+  }
+
+  listActiveWithSources(): Promise<LaptopForDecision[]> {
+    return this.listDecisionLaptops(true);
+  }
+
+  listAllWithSources(): Promise<LaptopForDecision[]> {
+    return this.listDecisionLaptops(false);
+  }
+
+  private async listDecisionLaptops(activeOnly: boolean): Promise<LaptopForDecision[]> {
+    const query = supabase
       .from("laptops")
       .select(
         "id, model, active, price, ram_gb, cpu_score, storage_gb, gpu_score, battery_wh, laptop_sources(laptop_id, kind, url, collected_at)",
-      )
-      .eq("active", true)
+      );
+    const { data, error } = await (activeOnly ? query.eq("active", true) : query)
       .order("id", { ascending: true });
-    throwOnDatabaseError(error, "Failed to fetch active laptops");
+    throwOnDatabaseError(error, "Failed to fetch decision laptops");
 
+    const rawNumber = (value: number | string | null): number | null => {
+      if (value == null || value === "") return null;
+      const number = Number(value);
+      return Number.isFinite(number) ? number : null;
+    };
     return ((data ?? []) as LaptopRow[]).map((laptop) => ({
       id: laptop.id,
       model: laptop.model,
       active: laptop.active,
       values: {
-        C1: toFiniteNumber(laptop.price, "price", laptop.id),
-        C2: toFiniteNumber(laptop.ram_gb, "ram_gb", laptop.id),
-        C3: toFiniteNumber(laptop.cpu_score, "cpu_score", laptop.id),
-        C4: toFiniteNumber(laptop.storage_gb, "storage_gb", laptop.id),
-        C5: toFiniteNumber(laptop.gpu_score, "gpu_score", laptop.id),
-        C6: toFiniteNumber(laptop.battery_wh, "battery_wh", laptop.id),
+        C1: rawNumber(laptop.price),
+        C2: rawNumber(laptop.ram_gb),
+        C3: rawNumber(laptop.cpu_score),
+        C4: rawNumber(laptop.storage_gb),
+        C5: rawNumber(laptop.gpu_score),
+        C6: rawNumber(laptop.battery_wh),
       },
       sources: (laptop.laptop_sources ?? []).map(mapLaptopSource),
     }));

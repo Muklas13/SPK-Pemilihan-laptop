@@ -1,12 +1,12 @@
-// Satu-satunya pintu FE ke data. VITE_USE_MOCK=true -> mockLdss.json; false -> API Next.js (Hari 5).
-// Laptop, kriteria, dan auth sudah disesuaikan dengan route Fadil (branch feat/be-db-auth-master).
-// Profil dan rekomendasi (Saka): sudah dicocokkan dengan route di branch feat/be-ahp-saw-engine.
-import mock from '../data/mockLdss.json'
-import type { AhpResult, Criterion, DashboardSummary, Laptop, LaptopInput, PairInput, Profile, ProfileVersion, Snapshot } from '../types/api'
-import { calculateAHP, calculateSAW } from './mockEngine'
-import { fromApiCriterion, fromApiLaptop, toAhpResult, toApiColumns, toApiCriterion, toApiSources, type ApiCriterion, type ApiLaptop } from './adapters'
+import type { AhpResult, Criterion, DashboardSummary, Laptop, LaptopInput, PairInput, Profile, ProfileVersion, RecommendationSimulation, Snapshot, WeightingMethod } from '../types/api'
+import { fromApiCriterion, fromApiLaptop, toApiColumns, toApiCriterion, toApiSources, type ApiCriterion, type ApiLaptop } from './adapters'
+import { CODES } from './formatters'
 
-const USE_MOCK = import.meta.env.VITE_USE_MOCK !== 'false'
+const USE_MOCK = import.meta.env.DEV && import.meta.env.VITE_USE_MOCK === 'true'
+async function loadMock() {
+  if (import.meta.env.DEV) return import('./mockEngine')
+  throw new Error('Mode mock hanya tersedia di development.')
+}
 const BASE = import.meta.env.VITE_API_BASE_URL ?? ''
 
 async function http<T>(path: string, init?: RequestInit): Promise<T> {
@@ -38,12 +38,6 @@ const listLaptops = async (all: boolean): Promise<Laptop[]> =>
 export class ApiError extends Error { constructor(public status: number, msg: string, public body?: Record<string, unknown>) { super(msg) } }
 const delay = <T,>(v: T) => new Promise<T>((r) => setTimeout(() => r(v), 150))
 
-// ---- state mock (hilang saat refresh) ----
-let laptops = mock.laptops as Laptop[]
-let criteria = mock.criteria as Criterion[]
-let profilePairs = mock.profile.pairs as PairInput[]
-let profileVersion = 1
-let profileVersions: ProfileVersion[] = (() => { const r = calculateAHP(profilePairs); return [{ id: 1, version: 1, ci: r.ci, cr: r.cr, active: true, createdAt: '2026-12-08', pairs: profilePairs }] })()
 const listProfiles = async (): Promise<Profile[]> => {
   const r = await http<Profile[] | { profiles?: Profile[] }>('/api/profiles')
   return Array.isArray(r) ? r : r.profiles ?? []
@@ -52,11 +46,7 @@ const PROFILE_KEY = 'ldss_profile_id'
 const CREATED_KEY = 'ldss_created_profiles'
 const createdProfiles = (): { id: number; name: string }[] => { try { return JSON.parse(sessionStorage.getItem(CREATED_KEY) ?? '[]') } catch { return [] } }
 const selectedProfileId = () => { const n = Number(sessionStorage.getItem(PROFILE_KEY)); return n > 0 ? n : null }
-const realProfileId = async (): Promise<number> => { // profil yang dipilih admin; jika belum memilih, profil aktif pertama
-  const saved = selectedProfileId(); if (saved) return saved
-  const p = await listProfiles(); if (p.length) return p[0].id
-  throw new ApiError(404, 'Belum ada profil. Buat profil dulu di bagian "Buat profil baru".')
-}
+const editableProfileId = async () => selectedProfileId() ?? (await listProfiles())[0]?.id
 const snapshots = new Map<string, Snapshot>()
 const SESSION_KEY = 'ldss_admin'
 const TOKEN_KEY = 'ldss_admin_token' // Bearer token (cadangan saat cookie lintas domain diblokir browser)
@@ -64,15 +54,57 @@ const clearAdminSession = () => { sessionStorage.removeItem(SESSION_KEY); sessio
 
 export const isAdminSession = () => sessionStorage.getItem(SESSION_KEY) === '1'
 
+async function submitProfileVersion(
+  pairs: PairInput[], weightingMethod: WeightingMethod, action: 'calculate' | 'save' | 'activate',
+): Promise<AhpResult> {
+  if (!USE_MOCK) {
+    const id = await editableProfileId()
+    if (!id) throw new ApiError(404, 'Belum ada profil. Buat profil dulu di bagian "Buat profil baru".')
+    return http<AhpResult>(`/api/profiles/${id}/versions`, {
+      method: 'POST',
+      body: JSON.stringify({ pairs, weightingMethod, dryRun: action === 'calculate', activate: action === 'activate' }),
+    })
+  }
+  const { mockState, calculateAHP } = await loadMock()
+  const result = calculateAHP(pairs, weightingMethod)
+  if (action === 'calculate') return delay(result)
+  if (action === 'activate' && !result.isValid) throw new ApiError(422, 'Profil tidak konsisten.')
+  const version = mockState.versions.length + 1
+  const active = action === 'activate'
+  if (active) mockState.versions = mockState.versions.map((previous) => ({ ...previous, active: false }))
+  mockState.versions.push({
+    id: version, version, active, ci: result.ci, cr: result.cr, weightingMethod, pairs,
+    createdAt: new Date().toISOString(),
+  })
+  return delay(result)
+}
+
 export const api = {
+  async verifyAdminSession(): Promise<void> {
+    if (!USE_MOCK) await http('/api/auth/me')
+  },
+  async getSimulationProfiles(): Promise<Profile[]> {
+    const profiles = USE_MOCK ? (await loadMock()).simulationProfiles() : await listProfiles()
+    return profiles.filter((profile) => profile.isValid !== false && Number.isFinite(profile.cr) && profile.cr <= 0.10)
+  },
+  async simulate(budget: number, profile: Profile): Promise<RecommendationSimulation> {
+    if (USE_MOCK) return delay((await loadMock()).simulate(budget, profile.id, profile.versionId))
+    return http('/api/recommendations', {
+      method: 'POST',
+      body: JSON.stringify({ budget, profileId: profile.id, profileVersionId: profile.versionId, dryRun: true }),
+    })
+  },
   // ---------- publik ----------
   async getLaptops(): Promise<Laptop[]> {
-    return USE_MOCK ? delay(laptops.filter((l) => l.active)) : listLaptops(false)
+    if (!USE_MOCK) return listLaptops(false)
+    const { mockState } = await loadMock()
+    return delay(mockState.laptops.filter((laptop) => laptop.active))
   },
   async getProfiles(): Promise<Profile[]> {
     if (!USE_MOCK) return listProfiles()
-    const r = calculateAHP(profilePairs)
-    return delay([{ id: mock.profile.id, name: mock.profile.name, versionId: profileVersion, version: profileVersion, cr: r.cr }])
+    const { mockState, activeVersion } = await loadMock()
+    const { id: versionId, version, cr, weightingMethod } = activeVersion()
+    return delay([{ ...mockState.profile, versionId, version, cr, weightingMethod }])
   },
   async recommend(budget: number, profileId: number): Promise<Snapshot> {
     if (!USE_MOCK) {
@@ -81,19 +113,17 @@ export const api = {
       snapshots.set(withId.id, withId)
       return withId
     }
-    const ahp = calculateAHP(profilePairs)
-    if (!ahp.isValid) throw new ApiError(409, 'Profil aktif tidak konsisten (CR > 0,10).')
-    const out = calculateSAW(budget, ahp.weights, laptops)
-    const snap: Snapshot = {
-      id: crypto.randomUUID(), budget, profileName: mock.profile.name, profileVersion, conversionVersion: 'v1.0',
-      createdAt: new Date().toISOString(), weights: ahp.weights, status: out.status, items: out.items,
-    }
+    const mock = await loadMock()
+    const snap = mock.recommend(budget)
     snapshots.set(snap.id, snap)
     return delay(snap)
   },
   async getSnapshot(id: string): Promise<Snapshot> {
-    if (!USE_MOCK && !id.startsWith('local-')) return http(`/api/recommendations/${id}`)
     const s = snapshots.get(id)
+    if (!USE_MOCK && !id.startsWith('local-')) {
+      const stored = await http<Snapshot>(`/api/recommendations/${id}`)
+      return s?.trace ? { ...stored, trace: s.trace } : stored
+    }
     if (!s) throw new ApiError(404, 'Hasil tidak ditemukan. Hitung rekomendasi lagi.')
     return delay(s)
   },
@@ -120,10 +150,13 @@ export const api = {
         throw e
       }
     }
-    return delay({ activeLaptops: laptops.filter((l) => l.active).length, validProfiles: calculateAHP(profilePairs).isValid ? 1 : 0 })
+    const { mockState } = await loadMock()
+    return delay({ activeLaptops: mockState.laptops.filter((l) => l.active).length, validProfiles: 1 })
   },
   async getAllLaptops(): Promise<Laptop[]> { // admin: termasuk nonaktif (?all=true)
-    return USE_MOCK ? delay([...laptops]) : listLaptops(true)
+    if (!USE_MOCK) return listLaptops(true)
+    const { mockState } = await loadMock()
+    return delay([...mockState.laptops])
   },
   async saveLaptop(input: LaptopInput, id?: string | number): Promise<Laptop> {
     if (!USE_MOCK) {
@@ -132,22 +165,38 @@ export const api = {
       const r = await http<{ laptop: ApiLaptop }>(id ? `/api/laptops/${id}` : '/api/laptops', { method: id ? 'PUT' : 'POST', body: JSON.stringify(body) })
       return fromApiLaptop(r.laptop)
     }
-    if (laptops.some((l) => l.sku === input.sku && l.id !== id)) throw new ApiError(409, 'SKU laptop sudah terdaftar (duplikat)')
-    if (id) { laptops = laptops.map((l) => (l.id === id ? { ...input, id, sources: l.sources } : l)); return delay(laptops.find((l) => l.id === id)!) }
-    const nl = { ...input, id: `N${Date.now()}` }; laptops = [...laptops, nl]; return delay(nl)
+    const { mockState } = await loadMock()
+    if (mockState.laptops.some((l) => l.sku === input.sku && l.id !== id)) throw new ApiError(409, 'SKU laptop sudah terdaftar (duplikat)')
+    if (id) {
+      const existing = mockState.laptops.find((l) => l.id === id)
+      if (!existing) throw new ApiError(404, 'Laptop tidak ditemukan.')
+      const updated = { ...input, id, sources: existing.sources }
+      mockState.laptops = mockState.laptops.map((l) => l.id === id ? updated : l)
+      return delay(updated)
+    }
+    const laptop = { ...input, id: `N${Date.now()}` }
+    mockState.laptops.push(laptop)
+    return delay(laptop)
   },
   async setLaptopActive(id: string | number, active: boolean): Promise<void> {
     if (!USE_MOCK) { await http(`/api/laptops/${id}`, { method: 'PATCH', body: JSON.stringify({ active }) }); return }
-    laptops = laptops.map((l) => (l.id === id ? { ...l, active } : l)); return delay(undefined)
+    const { mockState } = await loadMock()
+    mockState.laptops = mockState.laptops.map((l) => (l.id === id ? { ...l, active } : l))
+    return delay(undefined)
   },
   async getCriteria(): Promise<Criterion[]> {
-    return USE_MOCK ? delay(criteria) : (await http<{ criteria: ApiCriterion[] }>('/api/criteria')).criteria.map(fromApiCriterion)
+    if (!USE_MOCK) return (await http<{ criteria: ApiCriterion[] }>('/api/criteria')).criteria.map(fromApiCriterion)
+    const { mockState } = await loadMock()
+    return delay(mockState.criteria)
   },
   async saveCriteria(next: Criterion[]): Promise<void> {
     if (!USE_MOCK) { // API mengubah satu kriteria per request
       await Promise.all(next.map((c) => http('/api/criteria', { method: 'PUT', body: JSON.stringify(toApiCriterion(c)) }))); return
     }
-    criteria = next; return delay(undefined)
+    const { mockState } = await loadMock()
+    const updates = new Map(next.map((entry) => [entry.code, entry]))
+    mockState.criteria = mockState.criteria.map((entry) => updates.get(entry.code) ?? entry)
+    return delay(undefined)
   },
   isMock: USE_MOCK,
   getSelectedProfileId: selectedProfileId,
@@ -164,33 +213,33 @@ export const api = {
     sessionStorage.setItem(CREATED_KEY, JSON.stringify([...createdProfiles().filter((x) => x.id !== r.profile.id), { id: r.profile.id, name: r.profile.name }]))
     return { id: r.profile.id, name: r.profile.name, versionId: 0, version: 0, cr: 0 }
   },
-  async getProfileVersions(): Promise<ProfileVersion[]> { // route GET riwayat versi belum ada di backend (hanya POST) -> daftar kosong
+  async getProfileVersions(): Promise<ProfileVersion[]> {
     if (!USE_MOCK) {
-      try {
-        const r = await http<{ versions?: ProfileVersion[] } | ProfileVersion[]>(`/api/profiles/${await realProfileId()}/versions`)
-        return Array.isArray(r) ? r : r.versions ?? []
-      } catch (e) { if (e instanceof ApiError && [404, 405].includes(e.status)) return []; throw e }
+      const id = await editableProfileId()
+      if (!id) return []
+      const { versions } = await http<{ versions: ProfileVersion[] }>(`/api/profiles/${id}/versions`)
+      return versions
     }
-    return delay([...profileVersions].sort((a, b) => b.version - a.version))
+    const { mockState } = await loadMock()
+    return delay([...mockState.versions].sort((a, b) => b.version - a.version))
   },
-  async getActivePairs(): Promise<PairInput[]> { // dipakai sebagai nilai awal form; bila API tidak mengirim pasangan, pakai fixture
-    const active = (await api.getProfileVersions().catch(() => [] as ProfileVersion[])).find((v) => v.active)
-    return active?.pairs ?? (mock.profile.pairs as PairInput[])
-  },
-  async calculateProfile(pairs: PairInput[]): Promise<AhpResult> { // hitung tanpa aktivasi
-    // ASUMSI: POST /api/profiles/{id}/versions { pairs, activate:false } -> AhpResult
-    if (!USE_MOCK) {
-      try { return toAhpResult(await http(`/api/profiles/${await realProfileId()}/versions`, { method: 'POST', body: JSON.stringify({ pairs, activate: false }) })) }
-      catch (e) { if (e instanceof ApiError && e.body && 'cr' in e.body) return toAhpResult(e.body); throw e } // CR tinggi: tetap tampilkan angkanya
+  async getActivePairs(): Promise<PairInput[]> {
+    const active = (await api.getProfileVersions()).find((version) => version.active)
+    if (active) {
+      if (active.pairs?.length !== 15) throw new ApiError(500, 'Pasangan versi aktif tidak lengkap.')
+      return active.pairs
     }
-    return delay(calculateAHP(pairs))
+    return CODES.flatMap((criterionI, index) => CODES.slice(index + 1).map((criterionJ) => ({
+      criterionI, criterionJ, value: 1,
+    })))
   },
-  async activateProfile(pairs: PairInput[]): Promise<AhpResult> {
-    if (!USE_MOCK) return toAhpResult(await http(`/api/profiles/${await realProfileId()}/versions`, { method: 'POST', body: JSON.stringify({ pairs, activate: true }) }))
-    const r = calculateAHP(pairs)
-    if (!r.isValid) throw new ApiError(422, 'CR di atas 0,10. Profil tidak bisa diaktifkan.')
-    profilePairs = pairs; profileVersion += 1
-    profileVersions = [...profileVersions.map((v) => ({ ...v, active: false })), { id: profileVersion, version: profileVersion, ci: r.ci, cr: r.cr, active: true, createdAt: new Date().toISOString().slice(0, 10), pairs }]
-    return delay(r)
+  calculateProfile(pairs: PairInput[], method: WeightingMethod) {
+    return submitProfileVersion(pairs, method, 'calculate')
+  },
+  saveProfile(pairs: PairInput[], method: WeightingMethod) {
+    return submitProfileVersion(pairs, method, 'save')
+  },
+  activateProfile(pairs: PairInput[], method: WeightingMethod) {
+    return submitProfileVersion(pairs, method, 'activate')
   },
 }

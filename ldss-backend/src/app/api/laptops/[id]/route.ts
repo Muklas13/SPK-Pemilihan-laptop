@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { supabase } from '@/lib/db';
 import { getAdminSession } from '@/lib/auth';
 import { applyCorsHeaders, handlePreflight } from '@/lib/cors';
+import { isInvalidPositiveNumber, parseLaptopId } from '@/lib/laptopValidation';
 
 const ALLOWED_UPDATE_FIELDS = [
   'sku',
@@ -25,7 +26,14 @@ export async function GET(
   { params }: { params: Promise<{ id: string }> },
 ) {
   const origin = request.headers.get('origin');
-  const { id } = await params;
+  const { id: rawId } = await params;
+  const id = parseLaptopId(rawId);
+  if (id === null) {
+    return applyCorsHeaders(
+      NextResponse.json({ error: 'ID laptop tidak valid' }, { status: 400 }),
+      origin,
+    );
+  }
   const session = await getAdminSession(request);
 
   let query = supabase
@@ -62,7 +70,14 @@ export async function PUT(
     );
   }
 
-  const { id } = await params;
+  const { id: rawId } = await params;
+  const id = parseLaptopId(rawId);
+  if (id === null) {
+    return applyCorsHeaders(
+      NextResponse.json({ error: 'ID laptop tidak valid' }, { status: 400 }),
+      origin,
+    );
+  }
   let body: Record<string, unknown>;
   try {
     body = await request.json();
@@ -81,13 +96,7 @@ export async function PUT(
     body.gpu_score,
     body.battery_wh,
   ];
-  if (
-    numericFields.some(
-      (val) =>
-        val !== undefined &&
-        (typeof val !== 'number' || Number.isNaN(val) || val <= 0),
-    )
-  ) {
+  if (numericFields.some(isInvalidPositiveNumber)) {
     return applyCorsHeaders(
       NextResponse.json(
         { error: 'Nilai kriteria harus berupa angka lebih dari 0' },
@@ -153,7 +162,14 @@ export async function PATCH(
     );
   }
 
-  const { id } = await params;
+  const { id: rawId } = await params;
+  const id = parseLaptopId(rawId);
+  if (id === null) {
+    return applyCorsHeaders(
+      NextResponse.json({ error: 'ID laptop tidak valid' }, { status: 400 }),
+      origin,
+    );
+  }
   let body: Record<string, unknown>;
   try {
     body = await request.json();

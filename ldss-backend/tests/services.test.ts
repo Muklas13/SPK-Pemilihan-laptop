@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { calculateAHP, type AHPResult } from "../src/lib/decisionEngine";
 import {
   DecisionService,
@@ -8,6 +8,7 @@ import {
 } from "../src/lib/decisionService";
 import {
   ProfileService,
+  WeightingMethodPersistenceError,
   type ProfileRepository,
   type ProfileVersionDraft,
 } from "../src/lib/profileService";
@@ -127,6 +128,9 @@ class InMemoryLaptopRepository implements LaptopRepository {
   constructor(readonly laptops: LaptopForDecision[]) {}
 
   async listActiveWithSources(): Promise<LaptopForDecision[]> {
+    return this.laptops;
+  }
+  async listAllWithSources(): Promise<LaptopForDecision[]> {
     return this.laptops;
   }
 }
@@ -249,9 +253,77 @@ describe("ProfileService", () => {
     );
     expect(repository.versions).toHaveLength(1);
   });
+
+  it("returns a GM dry-run without persisting or changing the active weights", async () => {
+    const repository = new InMemoryProfileRepository();
+    const service = new ProfileService(repository);
+    const state = structuredClone(repository.versions);
+    const write = vi.spyOn(repository, "saveProfileVersion");
+    const result = await service.createProfileVersion(1, AUDIT_AHP_PAIRS, true, {
+      dryRun: true, weightingMethod: "GEOMETRIC_MEAN",
+    });
+
+    expect(result).toMatchObject({
+      weightingMethod: "GEOMETRIC_MEAN", isValid: true,
+      trace: { weighting: { method: "GEOMETRIC_MEAN" }, ri: 1.24 },
+    });
+    expect(result.weights.C1).toBeCloseTo(0.10390014, 8);
+    expect(write).not.toHaveBeenCalled();
+    expect(repository.versions).toEqual(state);
+  });
+
+  it("reports inconsistent dry-run results without saving", async () => {
+    const repository = new InMemoryProfileRepository();
+    const service = new ProfileService(repository);
+    const write = vi.spyOn(repository, "saveProfileVersion");
+    const result = await service.createProfileVersion(1, inconsistentPairs, false, { dryRun: true });
+    expect(result.isValid).toBe(false);
+    expect(result.cr).toBeGreaterThan(0.10);
+    expect(write).not.toHaveBeenCalled();
+  });
+
+  it.each([false, true])("blocks GM writes on the legacy schema (activate=%s)", async (activate) => {
+    const repository = new InMemoryProfileRepository();
+    const service = new ProfileService(repository);
+    const write = vi.spyOn(repository, "saveProfileVersion");
+    await expect(service.createProfileVersion(1, AUDIT_AHP_PAIRS, activate, {
+      weightingMethod: "GEOMETRIC_MEAN",
+    })).rejects.toBeInstanceOf(WeightingMethodPersistenceError);
+    expect(write).not.toHaveBeenCalled();
+    expect(repository.versions).toHaveLength(1);
+  });
 });
 
 describe("DecisionService", () => {
+  it("simulates the pinned profile without writing and preserves public ranking for identical candidates", async () => {
+    const snapshots = new InMemorySnapshotRepository();
+    const laptops = createLaptopRepository();
+    laptops.laptops.push({ id: "inactive", model: "Synthetic inactive", active: false, values: {}, sources: [] });
+    const original = structuredClone(laptops.laptops);
+    const profile = createActiveProfile();
+    const service = new DecisionService({ listActiveProfiles: async () => [profile] }, laptops, snapshots);
+    const create = vi.spyOn(snapshots, "createSnapshot");
+
+    const preview = await service.simulateRecommendation(10_000_000, profile.id, profile.versionId);
+    expect(preview.source).toBe("DATABASE");
+    expect(preview.trace.profile.identity?.versionId).toBe(profile.versionId);
+    expect(preview.trace.alternatives.find(({ laptopId }) => laptopId === "inactive")?.eligibility.status).toBe("INACTIVE");
+    expect(create).not.toHaveBeenCalled();
+    expect(laptops.laptops).toEqual(original);
+    const publicResult = await service.generateRecommendation(10_000_000, profile.id);
+    expect(preview.items).toEqual(publicResult.items);
+    expect(preview.trace.criteria).toEqual(publicResult.trace.criteria);
+    expect(create).toHaveBeenCalledTimes(1);
+  });
+
+  it("rejects a simulation when the selected profile version has changed", async () => {
+    const profile = createActiveProfile();
+    const snapshots = new InMemorySnapshotRepository();
+    const service = new DecisionService({ listActiveProfiles: async () => [profile] }, createLaptopRepository(), snapshots);
+    await expect(service.simulateRecommendation(10_000_000, profile.id, profile.versionId + 1))
+      .rejects.toThrow("Versi aktif berubah");
+    expect(snapshots.snapshots.size).toBe(0);
+  });
   it("generates and persists a frontend-compatible snapshot with sources", async () => {
     const snapshots = new InMemorySnapshotRepository();
     const service = new DecisionService(
@@ -279,7 +351,12 @@ describe("DecisionService", () => {
       url: "https://example.test/A11",
       collectedAt: "2026-01-02T12:00:00.000Z",
     });
-    expect(snapshots.snapshots.get(result.id)).toEqual(result);
+    const { trace, ...snapshot } = result;
+    expect(snapshots.snapshots.get(result.id)).toEqual(snapshot);
+    expect(trace.profile.identity).toEqual({
+      id: 1, versionId: 3, version: 2, weightingMethod: "COLUMN_MEAN",
+    });
+    expect(trace.profile.weights).toEqual(snapshot.weights);
     expect(snapshots.profileReferences.get(result.id)).toEqual({
       profileId: 1,
       profileVersionId: 3,
@@ -347,9 +424,10 @@ describe("DecisionService", () => {
       createLaptopRepository(),
       snapshots,
     );
-    const created = await service.generateRecommendation(12_000_000);
+    const { trace, ...created } = await service.generateRecommendation(12_000_000);
 
     await expect(service.getSnapshotDetail(created.id)).resolves.toEqual(created);
+    expect(trace.budget).toBe(created.budget);
     expect(created.items[0].sources[0].collectedAt).toBe("2026-01-02T12:00:00.000Z");
     await expect(service.getSnapshotDetail("missing")).rejects.toThrow("was not found");
     await expect(service.getSnapshotDetail(" ")).rejects.toThrow("Snapshot ID is required");
