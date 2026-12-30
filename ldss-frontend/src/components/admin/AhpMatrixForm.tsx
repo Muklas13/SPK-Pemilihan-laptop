@@ -91,8 +91,8 @@ export default function AhpMatrixForm() {
     }
   }
 
-  const apiModeGmBlocked = !api.isMock && method === 'GEOMETRIC_MEAN'
-  const canActivate = Boolean(res?.isValid) && !busy && api.isMock
+  const canSave = Boolean(res) && !busy
+  const canActivate = Boolean(res?.isValid) && !busy
 
   return (
     <div className="space-y-6">
@@ -151,10 +151,10 @@ export default function AhpMatrixForm() {
           <button className="neu neu-amber" disabled={busy} onClick={() => run('calculate')}>
             {busy ? 'Menghitung…' : 'Hitung Bobot & CR'}
           </button>
-          <button className="neu" disabled={busy || !res || apiModeGmBlocked} onClick={() => run('save')} title={apiModeGmBlocked ? 'Penyimpanan metode Geometric Mean memerlukan pembaruan skema database terlebih dahulu.' : undefined}>
+          <button className="neu" disabled={!canSave} onClick={() => run('save')} title={!res ? 'Hitung bobot terlebih dahulu sebelum menyimpan draf.' : undefined}>
             Simpan Draf
           </button>
-          <button className="neu" disabled={!canActivate} onClick={() => run('activate')} title={!api.isMock ? 'Aktivasi profil pada server memerlukan pembaruan skema database terlebih dahulu.' : !res?.isValid ? 'Hitung bobot dan pastikan CR ≤ 0,10 terlebih dahulu.' : undefined}>
+          <button className="neu" disabled={!canActivate} onClick={() => run('activate')} title={!res?.isValid ? 'Hitung bobot dan pastikan CR ≤ 0,10 terlebih dahulu.' : undefined}>
             Aktifkan Profil
           </button>
         </div>
