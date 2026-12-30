@@ -63,7 +63,7 @@ describe("Hybrid AHP-SAW decision engine", () => {
   });
 
   it("T05: returns no alternatives below the least eligible price", () => {
-    expect(runSAW(8000000)).toEqual({ status: "NO_ALTERNATIVE", items: [] });
+    expect(runSAW(8000000)).toMatchObject({ status: "NO_ALTERNATIVE", items: [] });
   });
 
   it("T06: gives the only eligible alternative a perfect score", () => {

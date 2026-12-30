@@ -278,6 +278,7 @@ export class SupabaseRepositories
         name: profile.name,
         versionId: version.id,
         version: version.version,
+        weightingMethod: "COLUMN_MEAN",
         cr: Number(version.cr),
         weights: mapWeights(weightsByVersion.get(version.id) ?? []),
         lambdaMax: Number(version.lambda_max),
@@ -342,6 +343,7 @@ export class SupabaseRepositories
       id: version.id,
       profileId: version.profile_id,
       version: version.version,
+      weightingMethod: "COLUMN_MEAN",
       active: Boolean(version.active),
       lambdaMax: Number(version.lambda_max),
       ci: Number(version.ci),
@@ -441,27 +443,40 @@ export class SupabaseRepositories
     throwOnDatabaseError(activateError, "Failed to activate profile version");
   }
 
-  async listActiveWithSources(): Promise<LaptopForDecision[]> {
-    const { data, error } = await supabase
+  listActiveWithSources(): Promise<LaptopForDecision[]> {
+    return this.listDecisionLaptops(true);
+  }
+
+  listAllWithSources(): Promise<LaptopForDecision[]> {
+    return this.listDecisionLaptops(false);
+  }
+
+  private async listDecisionLaptops(activeOnly: boolean): Promise<LaptopForDecision[]> {
+    const query = supabase
       .from("laptops")
       .select(
         "id, model, active, price, ram_gb, cpu_score, storage_gb, gpu_score, battery_wh, laptop_sources(laptop_id, kind, url, collected_at)",
-      )
-      .eq("active", true)
+      );
+    const { data, error } = await (activeOnly ? query.eq("active", true) : query)
       .order("id", { ascending: true });
-    throwOnDatabaseError(error, "Failed to fetch active laptops");
+    throwOnDatabaseError(error, "Failed to fetch decision laptops");
 
+    const rawNumber = (value: number | string | null): number | null => {
+      if (value == null || value === "") return null;
+      const number = Number(value);
+      return Number.isFinite(number) ? number : null;
+    };
     return ((data ?? []) as LaptopRow[]).map((laptop) => ({
       id: laptop.id,
       model: laptop.model,
       active: laptop.active,
       values: {
-        C1: toFiniteNumber(laptop.price, "price", laptop.id),
-        C2: toFiniteNumber(laptop.ram_gb, "ram_gb", laptop.id),
-        C3: toFiniteNumber(laptop.cpu_score, "cpu_score", laptop.id),
-        C4: toFiniteNumber(laptop.storage_gb, "storage_gb", laptop.id),
-        C5: toFiniteNumber(laptop.gpu_score, "gpu_score", laptop.id),
-        C6: toFiniteNumber(laptop.battery_wh, "battery_wh", laptop.id),
+        C1: rawNumber(laptop.price),
+        C2: rawNumber(laptop.ram_gb),
+        C3: rawNumber(laptop.cpu_score),
+        C4: rawNumber(laptop.storage_gb),
+        C5: rawNumber(laptop.gpu_score),
+        C6: rawNumber(laptop.battery_wh),
       },
       sources: (laptop.laptop_sources ?? []).map(mapLaptopSource),
     }));

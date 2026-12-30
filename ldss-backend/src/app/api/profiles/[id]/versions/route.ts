@@ -6,6 +6,7 @@ import {
   ProfileService,
   ProfileValidationError,
   ProfileVersionActivationError,
+  WeightingMethodPersistenceError,
 } from '@/lib/profileService';
 import { SupabaseRepositories } from '@/lib/supabaseRepositories';
 
@@ -91,9 +92,9 @@ export async function POST(
     );
   }
 
-  let body: Record<string, unknown>;
+  let payload: unknown;
   try {
-    body = await request.json();
+    payload = await request.json();
   } catch {
     return applyCorsHeaders(
       NextResponse.json({ error: 'Body JSON tidak valid' }, { status: 400 }),
@@ -102,15 +103,23 @@ export async function POST(
   }
 
   try {
-    const dryRun = Boolean(body.dryRun);
-    const activate = Boolean(body.activate ?? body.active);
-    const pairs = Array.isArray(body.pairs) ? body.pairs : [];
+    if (!payload || typeof payload !== 'object' || Array.isArray(payload)) {
+      throw new ProfileValidationError('Body harus berupa objek JSON.');
+    }
+    const { dryRun, activate, active, pairs, weightingMethod } = payload as Record<string, unknown>;
+    if ([dryRun, activate, active].some((flag) => flag !== undefined && typeof flag !== 'boolean')) {
+      throw new ProfileValidationError('dryRun dan activate harus berupa boolean.');
+    }
+    if (weightingMethod !== undefined && weightingMethod !== 'COLUMN_MEAN' &&
+        weightingMethod !== 'GEOMETRIC_MEAN') {
+      throw new ProfileValidationError('Metode pembobotan tidak dikenali.');
+    }
 
     const result = await profileService.createProfileVersion(
       profileId,
-      pairs,
-      activate,
-      { dryRun },
+      Array.isArray(pairs) ? pairs : [],
+      (activate ?? active) === true,
+      { dryRun: dryRun === true, weightingMethod },
     );
 
     return applyCorsHeaders(
@@ -118,6 +127,12 @@ export async function POST(
       origin,
     );
   } catch (error) {
+    if (error instanceof WeightingMethodPersistenceError) {
+      return applyCorsHeaders(
+        NextResponse.json({ error: error.message }, { status: 409 }),
+        origin,
+      );
+    }
     if (error instanceof ProfileVersionActivationError) {
       return applyCorsHeaders(
         NextResponse.json(

@@ -1,4 +1,6 @@
-// Kontrak tipe FE <-> API Next.js. Harus selaras dengan ldss-backend/src/types/ldss.ts (Fadil & Saka).
+import type { AHPResult, SAWTrace, WeightingMethod } from '../../../ldss-backend/src/lib/decisionEngine'
+export type { WeightingMethod }
+export type { RecommendationSimulation } from '../../../ldss-backend/src/types/ldss'
 export type CriterionCode = 'C1' | 'C2' | 'C3' | 'C4' | 'C5' | 'C6'
 export type Values = Record<CriterionCode, number>
 export interface LaptopSource { kind: 'spec' | 'price' | 'cpu' | 'gpu'; url: string; collectedAt: string }
@@ -11,10 +13,10 @@ export interface Laptop {
 }
 export type LaptopInput = Omit<Laptop, 'id'>
 export interface Criterion { code: CriterionCode; name: string; attribute: 'cost' | 'benefit'; unit: string; conversionVersion: string }
-export interface Profile { id: number; name: string; versionId: number; version: number; cr: number }
+export interface Profile { id: number; name: string; versionId: number; version: number; cr: number; weightingMethod?: WeightingMethod; isValid?: boolean }
 export interface PairInput { criterionI: CriterionCode; criterionJ: CriterionCode; value: number }
-export interface ProfileVersion { id: number; version: number; ci: number; cr: number; active: boolean; createdAt: string; pairs?: PairInput[] }
-export interface AhpResult { weights: Values; lambdaMax: number; ci: number; cr: number; isValid: boolean }
+export interface ProfileVersion { id: number; version: number; ci: number; cr: number; active: boolean; createdAt: string; pairs?: PairInput[]; weightingMethod?: WeightingMethod }
+export interface AhpResult extends Omit<AHPResult, 'weights'> { weights: Values }
 export interface SawItem {
   laptopId: string | number; model?: string
   rawValues: Values; normalizedValues: Values; contributions: Values
@@ -24,5 +26,6 @@ export interface SawItem {
 export interface Snapshot {
   id: string; budget: number; profileName: string; profileVersion: number; conversionVersion: string
   createdAt: string; weights: Values; status: 'OK' | 'NO_ALTERNATIVE'; items: SawItem[]
+  trace?: SAWTrace
 }
 export interface DashboardSummary { activeLaptops: number; validProfiles: number | null }

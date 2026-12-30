@@ -1,4 +1,4 @@
-import { calculateAHP, type AHPResult } from "./decisionEngine";
+import { calculateAHP, criterionValues, type AHPResult, type WeightingMethod } from "./decisionEngine";
 import type {
   ActiveProfile,
   AhpResult,
@@ -22,6 +22,7 @@ export interface ProfileVersionHistoryItem {
   ci: number;
   cr: number;
   isValid: boolean;
+  weightingMethod: WeightingMethod;
   createdAt: string;
   weights: ActiveProfile["weights"];
   pairs: PairInput[];
@@ -29,6 +30,7 @@ export interface ProfileVersionHistoryItem {
 
 export interface CreateProfileVersionOptions {
   dryRun?: boolean;
+  weightingMethod?: WeightingMethod;
 }
 
 export interface ProfileRepository {
@@ -50,36 +52,7 @@ export class ProfileVersionActivationError extends ProfileValidationError {
   }
 }
 
-const CR_LIMIT = 0.1;
-const CRITERIA = ["C1", "C2", "C3", "C4", "C5", "C6"] as const;
-
-function toCriterionValues(weights: number[]): ActiveProfile["weights"] {
-  if (
-    weights.length !== CRITERIA.length ||
-    weights.some((weight) => !Number.isFinite(weight) || weight <= 0)
-  ) {
-    throw new Error("AHP must return six finite positive criterion weights");
-  }
-
-  return {
-    C1: weights[0],
-    C2: weights[1],
-    C3: weights[2],
-    C4: weights[3],
-    C5: weights[4],
-    C6: weights[5],
-  };
-}
-
-function toApiResult(result: AHPResult): AhpResult {
-  return {
-    weights: toCriterionValues(result.weights),
-    lambdaMax: result.lambdaMax,
-    ci: result.ci,
-    cr: result.cr,
-    isValid: result.isValid,
-  };
-}
+export class WeightingMethodPersistenceError extends Error {}
 
 export class ProfileService {
   constructor(private readonly repository: ProfileRepository) {}
@@ -125,30 +98,26 @@ export class ProfileService {
 
     let calculation: AHPResult;
     try {
-      calculation = calculateAHP(pairs);
+      calculation = calculateAHP(pairs, options?.weightingMethod);
     } catch (error) {
       if (error instanceof Error) {
         throw new ProfileValidationError(error.message);
       }
       throw error;
     }
-    if (
-      !Number.isFinite(calculation.lambdaMax) ||
-      !Number.isFinite(calculation.ci) ||
-      !Number.isFinite(calculation.cr)
-    ) {
-      throw new Error("AHP calculation produced non-finite results");
-    }
-    toCriterionValues(calculation.weights);
-
-    const apiResult = toApiResult(calculation);
+    const apiResult = { ...calculation, weights: criterionValues(calculation.weights) };
 
     if (options?.dryRun) {
       return apiResult;
     }
 
-    if (activate && (calculation.cr > CR_LIMIT || !calculation.isValid)) {
+    if (activate && !calculation.isValid) {
       throw new ProfileVersionActivationError(apiResult);
+    }
+    if (calculation.weightingMethod === "GEOMETRIC_MEAN") {
+      throw new WeightingMethodPersistenceError(
+        "Geometric Mean belum dapat disimpan atau diaktifkan sampai skema versi profil mendukung penanda metode.",
+      );
     }
 
     await this.repository.saveProfileVersion({

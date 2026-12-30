@@ -1,6 +1,5 @@
 import type { Laptop } from '../../types/api'
 
-const TARGET = 20
 export const isFixture = (l: Laptop) => /^fix/i.test(l.sku) // data uji jurnal, bukan data operasional
 const PAL = ['#67e8f9', '#a78bfa', '#f472b6', '#60a5fa', '#34d399', '#fb923c']
 
@@ -57,16 +56,16 @@ function PriceBars({ laptops }: { laptops: Laptop[] }) {
   )
 }
 
-function TargetBar({ real, fixture }: { real: number; fixture: number }) {
-  const pct = Math.min(100, Math.round((real / TARGET) * 100))
+function TargetBar({ real, totalActive, fixture }: { real: number; totalActive: number; fixture: number }) {
+  const pct = totalActive > 0 ? Math.round((real / totalActive) * 100) : 0
   return (
     <div>
-      <div className="flex items-baseline justify-between text-sm"><span>Data asli aktif</span><strong>{real} dari {TARGET} ({pct}%)</strong></div>
-      <div className="mt-2 h-5 rounded-full bg-white/10 overflow-hidden" role="progressbar" aria-valuenow={real} aria-valuemin={0} aria-valuemax={TARGET} aria-label="Laptop asli aktif terhadap target 20">
+      <div className="flex items-baseline justify-between text-sm"><span>Proporsi data non-fixture aktif</span><strong>{real} dari {totalActive} ({pct}%)</strong></div>
+      <div className="mt-2 h-5 rounded-full bg-white/10 overflow-hidden" role="progressbar" aria-valuenow={real} aria-valuemin={0} aria-valuemax={Math.max(1, totalActive)} aria-label={`Proporsi data non-fixture aktif ${real} dari ${totalActive}`}>
         <div className="h-full rounded-full" style={{ width: `${pct}%`, background: 'linear-gradient(90deg,#67e8f9,#a78bfa)' }} />
       </div>
       <p className="mt-3 text-sm text-mist/75">
-        {fixture > 0 ? `${fixture} laptop aktif masih data fixture (SKU berawalan "FIX"). Nonaktifkan sebelum peluncuran supaya skalanya tidak tercampur dengan data asli.` : 'Tidak ada data fixture yang aktif.'}
+        {fixture > 0 ? `${fixture} laptop aktif masih data fixture (SKU berawalan "FIX"). Nonaktifkan sebelum peluncuran supaya skalanya tidak tercampur dengan data asli.` : 'Seluruh laptop aktif pada sumber data saat ini merupakan data non-fixture.'}
       </p>
     </div>
   )
@@ -80,7 +79,7 @@ export default function DashboardCharts({ laptops }: { laptops: Laptop[] }) {
   return (
     <div className="grid gap-5 lg:grid-cols-2">
       <Box title="Status laptop"><Donut aktif={active.length} nonaktif={laptops.length - active.length} /></Box>
-      <Box title="Kemajuan data operasional"><TargetBar real={active.length - fixture} fixture={fixture} /></Box>
+      <Box title="Kemajuan data operasional"><TargetBar real={active.length - fixture} totalActive={active.length} fixture={fixture} /></Box>
       <Box title="Laptop aktif per merek"><BrandBars laptops={active} /></Box>
       <Box title="Sebaran harga laptop aktif"><PriceBars laptops={active} /></Box>
     </div>

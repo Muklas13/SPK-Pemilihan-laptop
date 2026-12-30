@@ -1,3 +1,5 @@
+import type { AHPResult, SAWTrace, WeightingMethod } from "../lib/decisionEngine";
+
 export type EntityId = string | number;
 
 export type CriterionCode = "C1" | "C2" | "C3" | "C4" | "C5" | "C6";
@@ -57,6 +59,7 @@ export interface ProfileVersionRecord {
   ci: number;
   cr: number;
   isValid: boolean;
+  weightingMethod: WeightingMethod;
   createdAt: string;
 }
 
@@ -112,6 +115,7 @@ export interface Profile {
   versionId: number;
   version: number;
   cr: number;
+  weightingMethod?: WeightingMethod;
 }
 
 export interface ActiveProfile extends Profile {
@@ -124,12 +128,8 @@ export interface ActiveProfile extends Profile {
 
 export type PairInput = PairComparisonInput;
 
-export interface AhpResult {
+export interface AhpResult extends Omit<AHPResult, "weights"> {
   weights: CriterionValues;
-  lambdaMax: number;
-  ci: number;
-  cr: number;
-  isValid: boolean;
 }
 
 export interface SawItem {
@@ -163,6 +163,15 @@ export interface ResultSnapshotDetail extends Omit<Snapshot, "items"> {
   items: SnapshotItemDetail[];
 }
 
+export interface RecommendationResult extends ResultSnapshotDetail {
+  trace: SAWTrace;
+}
+
+export interface RecommendationSimulation extends Omit<RecommendationResult, "id"> {
+  source: "DATABASE" | "FIXTURE";
+  ahp?: AhpResult;
+}
+
 export interface CreateProfilePayload {
   name: string;
 }
@@ -170,11 +179,15 @@ export interface CreateProfilePayload {
 export interface CreateProfileVersionPayload {
   pairs: PairInput[];
   activate: boolean;
+  dryRun?: boolean;
+  weightingMethod?: WeightingMethod;
 }
 
 export interface CreateRecommendationPayload {
   budget: number;
   profileId?: number;
+  dryRun?: boolean;
+  profileVersionId?: number;
 }
 
 export interface NewResultSnapshot extends Omit<ResultSnapshotDetail, "id" | "createdAt"> {

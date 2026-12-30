@@ -1,5 +1,8 @@
 export const RI_6 = 1.24;
 export const TOL = 1e-6;
+export const CR_LIMIT = 0.1;
+
+export type WeightingMethod = "COLUMN_MEAN" | "GEOMETRIC_MEAN";
 
 export type CriterionCode = "C1" | "C2" | "C3" | "C4" | "C5" | "C6";
 
@@ -19,11 +22,26 @@ export interface LaptopAlternative {
 }
 
 export interface AHPResult {
+  weightingMethod: WeightingMethod;
   weights: number[];
   lambdaMax: number;
   ci: number;
   cr: number;
   isValid: boolean;
+  trace: AHPTrace;
+}
+
+export interface AHPTrace {
+  criteria: readonly CriterionCode[];
+  matrix: number[][];
+  weighting:
+    | { method: "COLUMN_MEAN"; columnSums: number[]; normalizedMatrix: number[][] }
+    | { method: "GEOMETRIC_MEAN"; rowProducts: (number | null)[]; geometricMeans: number[]; geometricMeanSum: number };
+  weightSum: number;
+  weightedSums: number[];
+  consistencyVector: number[];
+  ri: number;
+  crLimit: number;
 }
 
 export interface SAWItem {
@@ -37,24 +55,73 @@ export interface SAWItem {
   rank: number;
 }
 
-export type SAWResult =
+export type SAWResult = (
   | { status: "NO_ALTERNATIVE"; items: [] }
-  | { status: "OK"; items: SAWItem[] };
+  | { status: "OK"; items: SAWItem[] }
+) & { trace: SAWTrace };
 
-const CR_LIMIT = 0.1;
-const CRITERIA: readonly CriterionCode[] = ["C1", "C2", "C3", "C4", "C5", "C6"];
+export interface SAWProfileIdentity {
+  id: number;
+  versionId: number;
+  version: number;
+  weightingMethod: WeightingMethod;
+}
 
-export function calculateAHP(pairs: PairComparisonInput[]): AHPResult {
-  if (pairs.length !== 15) {
+export type SAWEligibility =
+  | { status: "ELIGIBLE" | "INACTIVE" | "OVER_BUDGET" }
+  | { status: "INVALID_VALUES"; invalidCriteria: CriterionCode[] };
+
+export interface SAWTrace {
+  budget: number;
+  profile: {
+    identity?: SAWProfileIdentity;
+    active: boolean;
+    cr: number;
+    weights: CriterionValues;
+  };
+  alternatives: {
+    laptopId: string;
+    model: string;
+    active: boolean;
+    rawValues: Record<CriterionCode, number | null>;
+    eligibility: SAWEligibility;
+  }[];
+  criteria: {
+    code: CriterionCode;
+    attribute: "cost" | "benefit";
+    min: number | null;
+    max: number | null;
+  }[];
+  ranking: {
+    policy: "COMPETITION";
+    tolerance: number;
+    ties: { rank: number; anchorScore: number; laptopIds: string[] }[];
+  };
+}
+
+const CRITERIA = ["C1", "C2", "C3", "C4", "C5", "C6"] as const;
+
+export function calculateAHP(
+  pairs: PairComparisonInput[],
+  weightingMethod: WeightingMethod = "COLUMN_MEAN",
+): AHPResult {
+  const size = CRITERIA.length;
+  if (pairs.length !== size * (size - 1) / 2) {
     throw new Error("AHP requires exactly 15 criterion comparisons");
   }
+  if (weightingMethod !== "COLUMN_MEAN" && weightingMethod !== "GEOMETRIC_MEAN") {
+    throw new Error("Unknown AHP weighting method");
+  }
 
-  const matrix: number[][] = Array.from({ length: 6 }, (_, row) =>
-    Array.from({ length: 6 }, (_, column) => (row === column ? 1 : 0)),
+  const matrix: number[][] = Array.from({ length: size }, (_, row) =>
+    Array.from({ length: size }, (_, column) => (row === column ? 1 : 0)),
   );
   const seen = new Set<string>();
 
   for (const pair of pairs) {
+    if (!pair || typeof pair !== "object") {
+      throw new Error("Invalid AHP comparison");
+    }
     const i = CRITERIA.indexOf(pair.criterionI);
     const j = CRITERIA.indexOf(pair.criterionJ);
     if (i < 0 || j < 0 || i >= j || !Number.isFinite(pair.value) || pair.value <= 0) {
@@ -66,34 +133,77 @@ export function calculateAHP(pairs: PairComparisonInput[]): AHPResult {
       throw new Error("AHP criterion comparisons must be unique");
     }
     seen.add(key);
+    const reciprocal = 1 / pair.value;
+    if (!isPositiveFinite(reciprocal)) {
+      throw new Error("AHP reciprocal must be finite and positive");
+    }
     matrix[i][j] = pair.value;
-    matrix[j][i] = 1 / pair.value;
+    matrix[j][i] = reciprocal;
   }
 
-  if (seen.size !== 15) {
-    throw new Error("AHP requires every criterion pair exactly once");
+  let weights: number[];
+  let weighting: AHPTrace["weighting"];
+  if (weightingMethod === "GEOMETRIC_MEAN") {
+    // Log-space evaluation of the nth root of the row product.
+    const geometricMeans = matrix.map((row) => Math.exp(
+      row.reduce((sum, value) => sum + Math.log(value), 0) / size,
+    ));
+    const geometricMeanSum = geometricMeans.reduce((sum, value) => sum + value, 0);
+    weights = geometricMeans.map((mean) => mean / geometricMeanSum);
+    const rowProducts = matrix.map((row) => {
+      const product = row.reduce((total, value) => total * value, 1);
+      return isPositiveFinite(product) ? product : null;
+    });
+    weighting = { method: weightingMethod, rowProducts, geometricMeans, geometricMeanSum };
+  } else {
+    const columnSums = CRITERIA.map((_, column) =>
+      matrix.reduce((sum, row) => sum + row[column], 0),
+    );
+    if (!columnSums.every(isPositiveFinite)) {
+      throw new Error("AHP column sums must be finite and positive");
+    }
+    const normalizedMatrix = matrix.map((row) =>
+      row.map((value, column) => value / columnSums[column]),
+    );
+    weights = normalizedMatrix.map((row) => row.reduce((sum, value) => sum + value, 0) / size);
+    weighting = { method: weightingMethod, columnSums, normalizedMatrix };
   }
 
-  const columnSums = CRITERIA.map((_, column) =>
-    matrix.reduce((sum, row) => sum + row[column], 0),
-  );
-  const weights = CRITERIA.map((_, row) =>
-    matrix[row].reduce((sum, value, column) => sum + value / columnSums[column], 0) / 6,
-  );
   const weightedSums = matrix.map((row) =>
     row.reduce((sum, value, column) => sum + value * weights[column], 0),
   );
-  const lambdaMax =
-    weightedSums.reduce((sum, value, row) => sum + value / weights[row], 0) / 6;
-  const ci = (lambdaMax - 6) / 5;
+  const consistencyVector = weightedSums.map((value, row) => value / weights[row]);
+  const lambdaMax = consistencyVector.reduce((sum, value) => sum + value, 0) / size;
+  const rawCi = (lambdaMax - size) / (size - 1);
+  const ci = weightingMethod === "GEOMETRIC_MEAN" ? Math.max(0, rawCi) : rawCi;
   const cr = ci / RI_6;
   const weightSum = weights.reduce((sum, weight) => sum + weight, 0);
-  const isValid =
-    weights.every((weight) => weight > 0) &&
-    Math.abs(weightSum - 1) <= TOL &&
-    cr <= CR_LIMIT;
+  if (!weights.every(isPositiveFinite) || !Number.isFinite(lambdaMax)) {
+    throw new Error("AHP must produce finite positive weights and a finite consistency estimate");
+  }
+  const isValid = Math.abs(weightSum - 1) <= TOL && cr <= CR_LIMIT;
 
-  return { weights, lambdaMax, ci, cr, isValid };
+  return {
+    weightingMethod, weights, lambdaMax, ci, cr, isValid,
+    trace: {
+      criteria: [...CRITERIA], matrix, weighting, weightSum,
+      weightedSums, consistencyVector, ri: RI_6, crLimit: CR_LIMIT,
+    },
+  };
+}
+
+function isPositiveFinite(value: unknown): value is number {
+  return typeof value === "number" && Number.isFinite(value) && value > 0;
+}
+
+export function isValidSAWWeights(weights: readonly number[]): boolean {
+  return weights.length === CRITERIA.length && Array.from(weights).every(isPositiveFinite) &&
+    Math.abs(weights.reduce((sum, weight) => sum + weight, 0) - 1) <= TOL;
+}
+
+export function criterionValues(weights: readonly number[]): CriterionValues {
+  const [C1, C2, C3, C4, C5, C6] = weights;
+  return { C1, C2, C3, C4, C5, C6 };
 }
 
 export function calculateSAW(
@@ -102,52 +212,58 @@ export function calculateSAW(
   cr: number,
   weights: number[],
   laptops: LaptopAlternative[],
+  identity?: SAWProfileIdentity,
 ): SAWResult {
-  if (!(budget > 0) || !profileActive || cr > CR_LIMIT) {
+  if (!isPositiveFinite(budget) || profileActive !== true || !Number.isFinite(cr) ||
+      cr < -TOL || cr > CR_LIMIT) {
     throw new Error("A positive budget and an active consistent profile are required");
   }
-  if (
-    weights.length !== 6 ||
-    weights.some((weight) => !Number.isFinite(weight) || weight <= 0)
-  ) {
-    throw new Error("SAW requires six finite positive criterion weights");
+  if (!isValidSAWWeights(weights)) {
+    throw new Error("SAW requires six finite positive criterion weights summing to one");
   }
 
-  const eligible = laptops.flatMap((laptop) => {
-    if (laptop.active !== true) return [];
-    const values = CRITERIA.map((criterion) => laptop.rawValues[criterion]);
-    if (
-      values.some(
-        (value) => typeof value !== "number" || !Number.isFinite(value) || value <= 0,
-      )
-    ) {
-      return [];
-    }
+  const trace: SAWTrace = {
+    budget,
+    profile: { identity, active: profileActive, cr, weights: criterionValues(weights) },
+    alternatives: [],
+    criteria: CRITERIA.map((code) => ({
+      code, attribute: code === "C1" ? "cost" : "benefit", min: null, max: null,
+    })),
+    ranking: { policy: "COMPETITION", tolerance: TOL, ties: [] },
+  };
+  const eligible: { laptopId: string; model: string; rawValues: CriterionValues }[] = [];
+  for (const { laptopId, model, active, rawValues: values } of laptops) {
     const rawValues = Object.fromEntries(
-      CRITERIA.map((criterion, index) => [criterion, values[index]]),
-    ) as CriterionValues;
-    return rawValues.C1 <= budget ? [{ ...laptop, rawValues }] : [];
-  });
-
-  if (eligible.length === 0) return { status: "NO_ALTERNATIVE", items: [] };
-
-  const columns = CRITERIA.map((criterion) =>
-    eligible.map((laptop) => laptop.rawValues[criterion]),
-  );
-  const minima = columns.map((column) => Math.min(...column));
-  const maxima = columns.map((column) => Math.max(...column));
-
-  if (minima.some((value) => !(value > 0)) || maxima.some((value) => !(value > 0))) {
-    throw new Error("SAW normalization requires positive column denominators");
+      CRITERIA.map((code) => [code, Number.isFinite(values[code]) ? values[code] : null]),
+    ) as Record<CriterionCode, number | null>;
+    const invalidCriteria = CRITERIA.filter((code) => !isPositiveFinite(rawValues[code]));
+    let eligibility: SAWEligibility;
+    if (active !== true) {
+      eligibility = { status: "INACTIVE" };
+    } else if (invalidCriteria.length > 0) {
+      eligibility = { status: "INVALID_VALUES", invalidCriteria };
+    } else if (rawValues.C1! > budget) {
+      eligibility = { status: "OVER_BUDGET" };
+    } else {
+      eligibility = { status: "ELIGIBLE" };
+      eligible.push({ laptopId, model, rawValues: rawValues as CriterionValues });
+      for (const criterion of trace.criteria) {
+        const value = rawValues[criterion.code]!;
+        criterion.min = Math.min(criterion.min ?? value, value);
+        criterion.max = Math.max(criterion.max ?? value, value);
+      }
+    }
+    trace.alternatives.push({ laptopId, model, active, rawValues, eligibility });
   }
+  if (eligible.length === 0) return { status: "NO_ALTERNATIVE", items: [], trace };
 
   const items = eligible.map((laptop) => {
     const normalizedValues = Object.fromEntries(
-      CRITERIA.map((criterion, index) => [
-        criterion,
-        index === 0
-          ? minima[index] / laptop.rawValues[criterion]
-          : laptop.rawValues[criterion] / maxima[index],
+      trace.criteria.map(({ code, attribute, min, max }) => [
+        code,
+        attribute === "cost"
+          ? min! / laptop.rawValues[code]
+          : laptop.rawValues[code] / max!,
       ]),
     ) as CriterionValues;
     const contributions = Object.fromEntries(
@@ -186,10 +302,14 @@ export function calculateSAW(
 
   let nextRank = 1;
   for (const group of scoreGroups) {
+    const anchorScore = group[0].score;
     group.sort((a, b) => a.laptopId.localeCompare(b.laptopId));
     for (const item of group) item.rank = nextRank;
+    if (group.length > 1) {
+      trace.ranking.ties.push({ rank: nextRank, anchorScore, laptopIds: group.map((item) => item.laptopId) });
+    }
     nextRank += group.length;
   }
 
-  return { status: "OK", items: scoreGroups.flat() };
+  return { status: "OK", items: scoreGroups.flat(), trace };
 }
