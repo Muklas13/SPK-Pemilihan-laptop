@@ -57,12 +57,12 @@ export default function AhpMatrixForm() {
           : await api.activateProfile(pairs, method)
       setRes(r)
       if (action === 'calculate') {
-        setMsg(`Bobot prioritas (${methodName(r.weightingMethod)}) berhasil dihitung tanpa mengubah profil aktif.`)
+        setMsg('Bobot dan nilai konsistensi akan ditampilkan untuk ditinjau sebelum disimpan.')
       } else if (action === 'save') {
-        setMsg(`Draf pembobotan (${methodName(r.weightingMethod)}) berhasil disimpan. Profil aktif tidak berubah.`)
+        setMsg('Draf pembobotan berhasil disimpan. Profil aktif tidak berubah.')
         vers.reload()
       } else {
-        setMsg(`Profil pembobotan (${methodName(r.weightingMethod)}) berhasil diaktifkan.`)
+        setMsg('Profil pembobotan berhasil diaktifkan.')
         vers.reload()
       }
     } catch (e) {
@@ -77,7 +77,7 @@ export default function AhpMatrixForm() {
     setPairs(v.pairs)
     if (v.weightingMethod) setMethod(v.weightingMethod)
     setRes(null); setMsg(''); setErr('')
-    setNote(`Pasangan dari versi ${v.version} (${methodName(v.weightingMethod)}) dimuat ke form. Hitung ulang sebelum menyimpan draf atau mengaktifkan profil.`)
+    setNote('Data perbandingan dimuat ke form. Hitung ulang sebelum menyimpan atau mengaktifkan profil.')
   }
 
   const createProfile = async () => {
@@ -98,8 +98,8 @@ export default function AhpMatrixForm() {
     <div className="space-y-6">
       {!api.isMock && (
         <section className="glass p-5 sm:p-7">
-          <h2 className="text-xl font-bold">Buat profil baru</h2>
-          <p className="mt-1 text-sm text-mist/70">Perlu dilakukan sekali jika belum ada profil di database (contoh: Mahasiswa Informatika).</p>
+          <h2 className="text-xl font-bold">Buat Profil Baru</h2>
+          <p className="mt-1 text-sm text-mist/70">Tambahkan profil baru jika kategori kebutuhan belum tersedia.</p>
           <div className="mt-3 flex flex-wrap gap-3">
             <input id="new-profile-name" name="new-profile-name" aria-label="Nama profil" className="field max-w-sm" value={pname} onChange={(e) => setPname(e.target.value)} placeholder="Nama profil" />
             <button className="neu" onClick={createProfile}>Buat profil</button>
@@ -107,7 +107,7 @@ export default function AhpMatrixForm() {
           <p role="status" className="mt-2 text-sm">{pmsg}</p>
           {(plist.data ?? []).length > 0 && (
             <div className="mt-4">
-              <label htmlFor="profil-edit" className="block text-sm mb-1">Profil yang sedang diedit (versi baru masuk ke profil ini)</label>
+              <label htmlFor="profil-edit" className="block text-sm mb-1">Profil yang dipilih</label>
               <select id="profil-edit" name="profil-edit" className="field max-w-sm" value={api.getSelectedProfileId() ?? plist.data![0].id}
                 onChange={(e) => { api.selectProfile(Number(e.target.value)); invalidate(); setTick((t) => t + 1) }}>
                 {(plist.data ?? []).map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
@@ -120,7 +120,7 @@ export default function AhpMatrixForm() {
       <section className="glass p-5 sm:p-7 space-y-5">
         <div>
           <h1 className="text-2xl font-bold">Pembobotan Kriteria &amp; Matriks Perbandingan</h1>
-          <p className="mt-2 max-w-3xl text-mist/80">Isi 15 perbandingan berpasangan skala Saaty (tingkat kepentingan kriteria kiri terhadap kanan). Diagonal bernilai 1 dan nilai kebalikan terisi otomatis.</p>
+          <p className="mt-2 max-w-3xl text-mist/80">Isi 15 perbandingan berpasangan menggunakan skala Saaty. Nilai diagonal bernilai 1 dan nilai kebalikan terisi otomatis.</p>
         </div>
 
         <div className="flex flex-wrap items-end gap-4">
@@ -197,8 +197,8 @@ export default function AhpMatrixForm() {
             </div>
             <p role="status" className={`text-sm ${res.isValid ? 'text-amber' : 'text-coral'}`}>
               {res.isValid
-                ? 'Konsisten (CR ≤ 0,10). Bobot prioritas memenuhi syarat uji konsistensi.'
-                : 'CR melebihi 0,10 (tidak konsisten). Perbaiki pasangan perbandingan yang bertentangan sebelum mengaktifkan profil.'}
+                ? 'Konsisten. Nilai CR memenuhi batas maksimal 0,10 sehingga profil dapat diaktifkan.'
+                : 'Tidak konsisten. Nilai CR melebihi 0,10, perbaiki perbandingan yang bertentangan sebelum mengaktifkan profil.'}
             </p>
           </section>
           <AhpTrace result={res} />
@@ -206,7 +206,7 @@ export default function AhpMatrixForm() {
       )}
 
       <section className="glass p-5 sm:p-7">
-        <h2 className="text-xl font-bold">Riwayat versi profil</h2>
+        <h2 className="text-xl font-bold">Riwayat Pembobotan</h2>
         {vers.loading ? <p className="mt-2">Memuat…</p> : vers.error ? <p role="alert" className="mt-2 text-coral">{vers.error}</p> : (vers.data ?? []).length === 0 ? (
           <p className="mt-2 text-mist/70">Belum ada versi yang bisa ditampilkan.</p>
         ) : (

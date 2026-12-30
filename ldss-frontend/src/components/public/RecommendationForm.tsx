@@ -17,7 +17,7 @@ export default function RecommendationForm({ profiles, busy, serverError, onSubm
   return (
     <section id="form-rekomendasi" className="glass p-6 sm:p-8 scroll-mt-28">
       <h2 className="text-2xl font-bold">{admin ? 'Simulasi Rekomendasi' : 'Cari rekomendasi'}</h2>
-      <p className="mt-1 text-sm text-mist/70">{admin ? 'Masukkan anggaran dan pilih profil pembobotan untuk melihat hasil rekomendasi serta tahapan perhitungan SAW.' : 'Dua isian, hasilnya langsung berupa peringkat.'}</p>
+      <p className="mt-1 text-sm text-mist/70">{admin ? 'Masukkan anggaran dan pilih profil untuk menjalankan simulasi.' : 'Dua isian, hasilnya langsung berupa peringkat.'}</p>
       <div className="mt-6 space-y-5">
         <div>
           <label htmlFor="budget" className="block mb-1 font-semibold">Anggaran maksimum (Rupiah)</label>
@@ -32,10 +32,10 @@ export default function RecommendationForm({ profiles, busy, serverError, onSubm
             onChange={(e) => { setProfileId(Number(e.target.value)); onInputChange?.() }}>
             {profiles.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
           </select>
-          <p className="mt-1 text-xs text-mist/60">{admin ? 'Pilih profil pembobotan yang digunakan dalam simulasi rekomendasi.' : 'Profil menentukan seberapa penting harga, RAM, prosesor, dan lainnya untuk kebutuhanmu.'}</p>
+          <p className="mt-1 text-xs text-mist/60">{admin ? 'Pilih profil yang akan digunakan dalam simulasi.' : 'Profil menentukan seberapa penting harga, RAM, prosesor, dan lainnya untuk kebutuhanmu.'}</p>
         </div>
         {serverError && <p role="alert" className="text-coral text-sm">{serverError}</p>}
-        <button className="neu neu-amber w-full" style={{ padding: '.85rem 1.2rem' }} disabled={busy} onClick={submit}>{busy ? 'Menghitung…' : (admin ? 'Cari rekomendasi' : 'Hitung rekomendasi')}</button>
+        <button className="neu neu-amber w-full" style={{ padding: '.85rem 1.2rem' }} disabled={busy} onClick={submit}>{busy ? 'Menghitung…' : (admin ? 'Cari Rekomendasi' : 'Hitung rekomendasi')}</button>
       </div>
     </section>
   )
