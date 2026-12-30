@@ -36,14 +36,12 @@ export default function SimulationWorkspace() {
   const ties = result?.items.filter((item) => item.rank === 1) ?? []
   const topScore = result?.trace.ranking.ties.find((group) => group.rank === 1)?.anchorScore
   const best = ties.find((item) => item.score === topScore) ?? ties[0]
-  const sourceLabel = result?.source === 'FIXTURE' ? 'Data Lokal' : 'Database'
-
   return (
     <div className="space-y-6">
       <header>
         <h1 className="text-3xl font-bold">Simulasi Rekomendasi</h1>
         <p className="mt-1 max-w-3xl text-mist/70">
-          Masukkan anggaran dan pilih profil pembobotan untuk melihat hasil rekomendasi beserta tahapan perhitungan SAW tanpa mengubah profil aktif.
+          Uji hasil rekomendasi laptop berdasarkan anggaran dan profil pembobotan, lengkap dengan rincian perhitungan SAW.
         </p>
       </header>
 
@@ -56,8 +54,8 @@ export default function SimulationWorkspace() {
         </section>
       ) : !profiles.data?.length ? (
         <section className="glass p-6 space-y-2">
-          <p className="text-mist/80">Belum ada profil pembobotan aktif yang valid (CR ≤ 0,10).</p>
-          <Link className="underline text-aqua text-sm" to="/admin/profil">Buka halaman Profil AHP</Link>
+          <p className="text-mist/80">Belum ada profil aktif yang memenuhi syarat konsistensi.</p>
+          <Link className="underline text-aqua text-sm" to="/admin/profil">Buka halaman Profil Pembobotan</Link>
         </section>
       ) : (
         <div className="grid gap-6 lg:grid-cols-[1.25fr_1fr] items-start">
@@ -71,7 +69,7 @@ export default function SimulationWorkspace() {
           />
           <section className="glass p-6 space-y-4">
             <div className="flex items-center justify-between gap-2">
-              <h2 className="text-lg font-bold">Profil valid tersedia</h2>
+              <h2 className="text-lg font-bold">Profil tersedia</h2>
               <button className="neu text-xs" style={{ padding: '.4rem .8rem' }} disabled={busy} onClick={() => { if (result) setStale(true); profiles.reload() }}>
                 Muat ulang
               </button>
@@ -81,13 +79,13 @@ export default function SimulationWorkspace() {
                 <li key={`${profile.id}-${profile.versionId}`} className="rounded-xl border border-white/10 bg-white/5 p-3">
                   <div className="font-semibold text-amber">{profile.name}</div>
                   <div className="text-xs text-mist/75 mt-0.5">
-                    {methodName(profile.weightingMethod)} · CR {precise(profile.cr)}
+                    Metode: {methodName(profile.weightingMethod)} · CR {precise(profile.cr)}
                   </div>
                 </li>
               ))}
             </ul>
             <p className="text-xs text-mist/65">
-              Simulasi ini tidak mengubah profil aktif maupun menyimpan riwayat pencarian.
+              Simulasi ini hanya untuk peninjauan dan tidak mengubah profil aktif.
             </p>
           </section>
         </div>
@@ -97,13 +95,13 @@ export default function SimulationWorkspace() {
         <>
           <section className="glass p-5 sm:p-7 space-y-5">
             <div className="flex flex-wrap items-baseline justify-between gap-2">
-              <h2 ref={resultStart} tabIndex={-1} className="text-2xl font-bold">Hasil rekomendasi</h2>
+              <h2 ref={resultStart} tabIndex={-1} className="text-2xl font-bold">Hasil Rekomendasi</h2>
               <span className="pill text-xs">{tanggalWaktu(result.createdAt)}</span>
             </div>
 
             {stale && (
               <div role="status" className="rounded-xl border border-amber/40 bg-amber/10 p-3 text-sm text-amber">
-                Input berubah. Hasil di bawah masih menampilkan simulasi sebelumnya — klik <strong>Cari rekomendasi</strong> untuk memperbarui.
+                Input berubah. Hasil di bawah masih menampilkan simulasi sebelumnya — klik <strong>Cari Rekomendasi</strong> untuk memperbarui.
               </div>
             )}
 
@@ -111,7 +109,6 @@ export default function SimulationWorkspace() {
               <span className="pill">Anggaran: <strong>{rupiah(result.budget)}</strong></span>
               <span className="pill">Profil: <strong>{result.profileName}</strong></span>
               <span className="pill">Metode: <strong>{methodName(result.trace.profile.identity?.weightingMethod)}</strong></span>
-              <span className="pill">Sumber: <strong>{sourceLabel}</strong></span>
               <span className="pill text-aqua!"><strong>{result.items.length}</strong> lolos</span>
               <span className="pill text-coral!"><strong>{result.trace.alternatives.length - result.items.length}</strong> tidak lolos</span>
             </div>
@@ -136,7 +133,7 @@ export default function SimulationWorkspace() {
                   </div>
                   <div className="text-right">
                     <div className="text-4xl font-display font-bold text-amber" title={String(best.score)}>{best.scoreDisplay}</div>
-                    <div className="text-xs text-mist/70">Nilai preferensi (V)</div>
+                    <div className="text-xs text-mist/70">Nilai Preferensi</div>
                   </div>
                 </div>
                 <RankingTable result={result} />
