@@ -4,10 +4,10 @@ import { api, isAdminSession } from '../../lib/apiClient'
 
 const ITEMS: [string, string, boolean?][] = [
   ['/admin', 'Dashboard', true],
-  ['/admin/laptop', 'Master laptop'],
+  ['/admin/laptop', 'Master Laptop'],
   ['/admin/kriteria', 'Kriteria'],
-  ['/admin/profil', 'Profil AHP'],
-  ['/admin/simulasi', 'Simulasi SAW'],
+  ['/admin/profil', 'Profil Pembobotan'],
+  ['/admin/simulasi', 'Simulasi Rekomendasi'],
 ]
 const link = ({ isActive }: { isActive: boolean }) =>
   `block px-4 py-2.5 rounded-xl transition ${isActive ? 'bg-white/15 font-semibold text-amber shadow-[inset_3px_0_0_var(--color-amber)]' : 'text-mist/85 hover:bg-white/10'}`
@@ -48,7 +48,7 @@ export default function AdminLayout() {
         </div>
         <div className="mt-3">
           <span className={`pill text-xs ${api.isMock ? 'text-amber!' : 'text-aqua!'}`}>
-            {api.isMock ? 'Sumber: Fixture Dev (lokal)' : 'Sumber: API Aktual'}
+            {api.isMock ? 'Sumber: Data Lokal' : 'Sumber: Database'}
           </span>
         </div>
         <div id="menu-admin" className={`${open ? 'flex' : 'hidden'} lg:flex flex-col flex-1`} onClick={() => setOpen(false)}>

@@ -14,7 +14,7 @@ export default function CriteriaManager() {
   return (
     <div className="space-y-4">
       <h1 className="text-3xl font-bold">Kriteria keputusan</h1>
-      <p className="max-w-3xl text-mist/70">Enam kriteria penilaian laptop. Cost berarti makin kecil makin baik (harga), benefit berarti makin besar makin baik. Jumlah dan atribut tidak bisa diubah di sini; itu perlu revisi model yang disetujui tim.</p>
+      <p className="max-w-3xl text-mist/70">Enam kriteria penilaian laptop. Cost berarti makin kecil makin baik (harga), sedangkan benefit berarti makin besar makin baik. Jumlah dan atribut kriteria bersifat tetap.</p>
       <div className="tbl-wrap"><table className="tbl">
         <thead><tr><th>Kode · nama</th><th>Atribut</th><th>Satuan</th><th>Versi konversi</th></tr></thead>
         <tbody>{rows.map((r, i) => (

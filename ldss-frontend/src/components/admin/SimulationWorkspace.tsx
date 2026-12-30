@@ -36,14 +36,14 @@ export default function SimulationWorkspace() {
   const ties = result?.items.filter((item) => item.rank === 1) ?? []
   const topScore = result?.trace.ranking.ties.find((group) => group.rank === 1)?.anchorScore
   const best = ties.find((item) => item.score === topScore) ?? ties[0]
-  const sourceLabel = result?.source === 'FIXTURE' ? 'Fixture Dev (lokal)' : 'API Aktual (Database)'
+  const sourceLabel = result?.source === 'FIXTURE' ? 'Data Lokal' : 'Database'
 
   return (
     <div className="space-y-6">
       <header>
-        <h1 className="text-3xl font-bold">Simulasi rekomendasi SAW</h1>
+        <h1 className="text-3xl font-bold">Simulasi Rekomendasi</h1>
         <p className="mt-1 max-w-3xl text-mist/70">
-          Jalankan alur rekomendasi seperti pengguna publik secara <strong>read-only</strong> (tidak menyimpan snapshot dan tidak mengubah profil aktif), lalu tinjau pembuktian matematis Hybrid AHP–SAW.
+          Masukkan anggaran dan pilih profil pembobotan untuk melihat hasil rekomendasi beserta tahapan perhitungan SAW tanpa mengubah profil aktif.
         </p>
       </header>
 
@@ -81,13 +81,13 @@ export default function SimulationWorkspace() {
                 <li key={`${profile.id}-${profile.versionId}`} className="rounded-xl border border-white/10 bg-white/5 p-3">
                   <div className="font-semibold text-amber">{profile.name}</div>
                   <div className="text-xs text-mist/75 mt-0.5">
-                    v{profile.version} · {methodName(profile.weightingMethod)} · CR {precise(profile.cr)}
+                    {methodName(profile.weightingMethod)} · CR {precise(profile.cr)}
                   </div>
                 </li>
               ))}
             </ul>
             <p className="text-xs text-mist/65">
-              Simulasi menggunakan engine kalkulasi yang sama dengan halaman publik tanpa menulis snapshot ke database.
+              Simulasi ini tidak mengubah profil aktif maupun menyimpan riwayat pencarian.
             </p>
           </section>
         </div>
@@ -109,7 +109,7 @@ export default function SimulationWorkspace() {
 
             <div className="flex flex-wrap gap-2 text-xs">
               <span className="pill">Anggaran: <strong>{rupiah(result.budget)}</strong></span>
-              <span className="pill">Profil: <strong>{result.profileName} · v{result.profileVersion}</strong></span>
+              <span className="pill">Profil: <strong>{result.profileName}</strong></span>
               <span className="pill">Metode: <strong>{methodName(result.trace.profile.identity?.weightingMethod)}</strong></span>
               <span className="pill">Sumber: <strong>{sourceLabel}</strong></span>
               <span className="pill text-aqua!"><strong>{result.items.length}</strong> lolos</span>

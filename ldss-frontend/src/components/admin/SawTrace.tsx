@@ -75,9 +75,9 @@ export default function SawTrace({ result }: { result: RecommendationSimulation 
   return (
     <section className="glass p-5 sm:p-7 space-y-5">
       <header className="space-y-1">
-        <h2 className="text-2xl font-bold">Pembuktian Matematis Hybrid AHP–SAW</h2>
+        <h2 className="text-2xl font-bold">Tahapan Perhitungan SAW</h2>
         <p className="text-sm text-mist/75">
-          Bobot dari <strong>{result.profileName} v{result.profileVersion}</strong> · {methodName(trace.profile.identity?.weightingMethod)} · CR {precise(trace.profile.cr)}. Seluruh nilai diambil langsung dari backend calculation trace.
+          Profil <strong>{result.profileName}</strong> · {methodName(trace.profile.identity?.weightingMethod)} · CR {precise(trace.profile.cr)}.
         </p>
       </header>
 
@@ -113,7 +113,7 @@ export default function SawTrace({ result }: { result: RecommendationSimulation 
         </details>
       ) : (
         <p className="text-xs text-mist/65">
-          Simulasi ini menggunakan bobot aktif yang tersimpan di database. Untuk melihat trace lengkap AHP, buka menu Profil AHP.
+          Simulasi ini menggunakan bobot dari profil aktif. Untuk melihat detail perbandingan berpasangan, buka menu Profil Pembobotan.
         </p>
       )}
 
@@ -186,10 +186,10 @@ export default function SawTrace({ result }: { result: RecommendationSimulation 
           <>
             <div>
               <h3 className="text-lg font-semibold">
-                {stage === 1 ? '2. Matriks keputusan (X)' : stage === 3 ? '4. Matriks normalisasi (R)' : '5. Matriks terbobot (Y)'}
+                {stage === 1 ? '2. Matriks Keputusan (X)' : stage === 3 ? '4. Normalisasi (R)' : '5. Matriks Terbobot (Y)'}
               </h3>
               <p className="text-sm text-mist/70">
-                Klik nilai sel pada tabel untuk melihat rumus dan substitusi angka aktual dari backend engine.
+                Pilih salah satu sel pada tabel untuk melihat rumus dan substitusi angkanya.
               </p>
             </div>
             <div className="tbl-wrap">

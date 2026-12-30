@@ -23,11 +23,11 @@ export default function DashboardCards() {
       <header className="flex flex-wrap items-start justify-between gap-4">
         <div>
           <h1 className="text-3xl font-bold">Dashboard</h1>
-          <p className="mt-1 text-mist/70">Ringkasan data aktual dari {api.isMock ? 'fixture development lokal' : 'API database'} yang dipakai sistem untuk menghitung rekomendasi.</p>
+          <p className="mt-1 text-mist/70">Ringkasan data katalog dan profil pembobotan yang digunakan dalam perhitungan rekomendasi.</p>
         </div>
         <div className="flex flex-wrap gap-2">
-          <Link to="/admin/profil" className="neu text-sm">Pembobotan AHP</Link>
-          <Link to="/admin/simulasi" className="neu neu-amber text-sm">Simulasi SAW</Link>
+          <Link to="/admin/profil" className="neu text-sm">Pembobotan Kriteria</Link>
+          <Link to="/admin/simulasi" className="neu neu-amber text-sm">Simulasi Rekomendasi</Link>
         </div>
       </header>
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">

@@ -135,7 +135,7 @@ function throwMappedRpcError(
   }
   if (error.code === "42883") {
     throw new WeightingMethodPersistenceError(
-      "RPC atomik Gate G2-A belum tersedia di database. Jalankan migrasi G2-A terlebih dahulu.",
+      "Fungsi penyimpanan versi profil belum tersedia pada database. Perbarui skema database terlebih dahulu.",
     );
   }
   throw new Error(`${operation}: ${error.message}`);

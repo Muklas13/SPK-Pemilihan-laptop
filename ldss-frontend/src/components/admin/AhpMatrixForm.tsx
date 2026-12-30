@@ -57,12 +57,12 @@ export default function AhpMatrixForm() {
           : await api.activateProfile(pairs, method)
       setRes(r)
       if (action === 'calculate') {
-        setMsg(`Pratinjau ${methodName(r.weightingMethod)} dihitung tanpa mengubah database (dry-run).`)
+        setMsg(`Bobot prioritas (${methodName(r.weightingMethod)}) berhasil dihitung tanpa mengubah profil aktif.`)
       } else if (action === 'save') {
-        setMsg(`Draf ${methodName(r.weightingMethod)} berhasil disimpan. Profil aktif tidak berubah.`)
+        setMsg(`Draf pembobotan (${methodName(r.weightingMethod)}) berhasil disimpan. Profil aktif tidak berubah.`)
         vers.reload()
       } else {
-        setMsg(`Profil ${methodName(r.weightingMethod)} diaktifkan sebagai versi baru.`)
+        setMsg(`Profil pembobotan (${methodName(r.weightingMethod)}) berhasil diaktifkan.`)
         vers.reload()
       }
     } catch (e) {
@@ -77,7 +77,7 @@ export default function AhpMatrixForm() {
     setPairs(v.pairs)
     if (v.weightingMethod) setMethod(v.weightingMethod)
     setRes(null); setMsg(''); setErr('')
-    setNote(`Menampilkan pasangan dari versi v${v.version} (${methodName(v.weightingMethod)}). Hitung ulang terlebih dahulu sebelum menyimpan draf atau mengaktifkan versi baru.`)
+    setNote(`Pasangan dari versi ${v.version} (${methodName(v.weightingMethod)}) dimuat ke form. Hitung ulang sebelum menyimpan draf atau mengaktifkan profil.`)
   }
 
   const createProfile = async () => {
@@ -119,21 +119,18 @@ export default function AhpMatrixForm() {
 
       <section className="glass p-5 sm:p-7 space-y-5">
         <div>
-          <h1 className="text-2xl font-bold">Profil kebutuhan &amp; pembobotan AHP</h1>
-          <p className="mt-2 max-w-3xl text-mist/80">Isi 15 perbandingan berpasangan skala Saaty (seberapa penting kriteria kiri dibanding kanan). Diagonal bernilai 1 dan nilai kebalikan terisi otomatis.</p>
+          <h1 className="text-2xl font-bold">Pembobotan Kriteria &amp; Matriks Perbandingan</h1>
+          <p className="mt-2 max-w-3xl text-mist/80">Isi 15 perbandingan berpasangan skala Saaty (tingkat kepentingan kriteria kiri terhadap kanan). Diagonal bernilai 1 dan nilai kebalikan terisi otomatis.</p>
         </div>
 
         <div className="flex flex-wrap items-end gap-4">
           <div className="max-w-sm w-full">
-            <label htmlFor="ahp-method" className="block text-sm font-semibold mb-1">Metode pembobotan AHP</label>
+            <label htmlFor="ahp-method" className="block text-sm font-semibold mb-1">Metode pembobotan</label>
             <select id="ahp-method" name="ahp-method" className="field" value={method} onChange={(e) => changeMethod(e.target.value as WeightingMethod)}>
-              <option value="GEOMETRIC_MEAN">Geometric Mean (rekomendasi workbook dosen)</option>
-              <option value="COLUMN_MEAN">Column Mean (kompatibilitas profil legacy)</option>
+              <option value="GEOMETRIC_MEAN">Geometric Mean</option>
+              <option value="COLUMN_MEAN">Column Mean</option>
             </select>
           </div>
-          <span className="pill text-xs">
-            {api.isMock ? 'Mode Fixture Dev: simpan draf & aktivasi lokal tersedia' : 'Mode API: hitung dry-run tersedia; persistensi GM & aktivasi atomik menunggu Gate G2'}
-          </span>
         </div>
 
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
@@ -152,21 +149,16 @@ export default function AhpMatrixForm() {
 
         <div className="flex flex-wrap gap-3 pt-1">
           <button className="neu neu-amber" disabled={busy} onClick={() => run('calculate')}>
-            {busy ? 'Menghitung…' : 'Hitung bobot & CR (Dry-Run)'}
+            {busy ? 'Menghitung…' : 'Hitung Bobot & CR'}
           </button>
-          <button className="neu" disabled={busy || !res || apiModeGmBlocked} onClick={() => run('save')} title={apiModeGmBlocked ? 'Simpan draf Geometric Mean ke database menunggu migrasi kolom weighting_method (Gate G2).' : undefined}>
-            Simpan draf
+          <button className="neu" disabled={busy || !res || apiModeGmBlocked} onClick={() => run('save')} title={apiModeGmBlocked ? 'Penyimpanan metode Geometric Mean memerlukan pembaruan skema database terlebih dahulu.' : undefined}>
+            Simpan Draf
           </button>
-          <button className="neu" disabled={!canActivate} onClick={() => run('activate')} title={!api.isMock ? 'Aktivasi atomik pada database aktual menunggu persetujuan Gate G2.' : !res?.isValid ? 'Hitung bobot dan pastikan CR ≤ 0,10 terlebih dahulu.' : undefined}>
-            Aktifkan profil
+          <button className="neu" disabled={!canActivate} onClick={() => run('activate')} title={!api.isMock ? 'Aktivasi profil pada server memerlukan pembaruan skema database terlebih dahulu.' : !res?.isValid ? 'Hitung bobot dan pastikan CR ≤ 0,10 terlebih dahulu.' : undefined}>
+            Aktifkan Profil
           </button>
         </div>
 
-        {!api.isMock && (
-          <p className="text-xs text-mist/70">
-            Catatan Gate G2: Pada mode API aktual, tombol <strong>Hitung bobot &amp; CR (Dry-Run)</strong> selalu aman tanpa menulis ke database. Penyimpanan Geometric Mean dan aktivasi atomik menunggu migrasi skema (Gate G2).
-          </p>
-        )}
         {note && <p className="text-sm text-amber">{note}</p>}
         {msg && <p role="status" className="text-sm text-aqua">{msg}</p>}
         {err && <p role="alert" className="text-sm text-coral">{err}</p>}
@@ -205,8 +197,8 @@ export default function AhpMatrixForm() {
             </div>
             <p role="status" className={`text-sm ${res.isValid ? 'text-amber' : 'text-coral'}`}>
               {res.isValid
-                ? 'Konsisten (CR ≤ 0,10). Bobot valid menurut uji konsistensi AHP.'
-                : 'CR di atas 0,10 (tidak konsisten). Revisi pasangan yang saling bertentangan; aktivasi diblokir.'}
+                ? 'Konsisten (CR ≤ 0,10). Bobot prioritas memenuhi syarat uji konsistensi.'
+                : 'CR melebihi 0,10 (tidak konsisten). Perbaiki pasangan perbandingan yang bertentangan sebelum mengaktifkan profil.'}
             </p>
           </section>
           <AhpTrace result={res} />

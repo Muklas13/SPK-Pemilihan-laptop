@@ -37,7 +37,7 @@ const laptops: Laptop[] = rows.map((line) => {
 export const mockState = {
   laptops,
   criteria: mock.criteria as Criterion[],
-  profile: { id: mock.profile.id, name: mock.profile.name },
+  profile: { id: mock.profile.id, name: 'Mahasiswa Informatika (Column Mean)' },
   versions: [{
     id: 1, version: 1, ci: initial.ci, cr: initial.cr, active: true,
     createdAt: '2026-12-08', pairs, weightingMethod,
@@ -55,7 +55,7 @@ export function activeProfile(): Profile {
 
 const demoAhp = calculate(pairs, 'GEOMETRIC_MEAN')
 const demoProfile: Profile = {
-  id: -1, name: 'Pembobotan revisi · demo Geometric Mean', versionId: 1, version: 1,
+  id: -1, name: 'Mahasiswa Informatika (Geometric Mean)', versionId: 1, version: 1,
   cr: demoAhp.cr, weightingMethod: 'GEOMETRIC_MEAN', isValid: demoAhp.isValid,
 }
 export const simulationProfiles = () => [activeProfile(), demoProfile]

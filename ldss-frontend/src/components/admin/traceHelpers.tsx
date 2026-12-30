@@ -9,7 +9,7 @@ export function precise(n: number): string {
 
 export function methodName(method?: WeightingMethod | null): string {
   if (method === 'GEOMETRIC_MEAN') return 'Geometric Mean'
-  if (method === 'COLUMN_MEAN') return 'Column Mean (legacy)'
+  if (method === 'COLUMN_MEAN') return 'Column Mean'
   return 'Belum tercatat'
 }
 

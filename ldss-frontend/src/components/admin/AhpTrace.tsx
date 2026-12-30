@@ -24,9 +24,9 @@ export default function AhpTrace({ result }: { result: AhpResult }) {
     <section className="glass p-5 sm:p-7 space-y-5">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <div>
-          <h2 className="text-xl font-bold">Jejak perhitungan AHP</h2>
+          <h2 className="text-xl font-bold">Tahapan Perhitungan AHP</h2>
           <p className="text-sm text-mist/70">
-            Metode {methodName(result.weightingMethod)} · {n} kriteria · sumber angka langsung dari backend engine
+            Metode {methodName(result.weightingMethod)} · {n} kriteria
           </p>
         </div>
         <span className="pill">Σw = {precise(trace.weightSum)}</span>
@@ -136,7 +136,7 @@ export default function AhpTrace({ result }: { result: AhpResult }) {
                   values={gm.rowProducts[row] === null ? `(${vector(matrix[row], ' × ')})^(1/${n})` : `${precise(gm.rowProducts[row]!)}^(1/${n})`}
                   outcome={precise(gm.geometricMeans[row])}
                 >
-                  Akar pangkat {n} menghasilkan rerata geometrik sesuai workbook AHP dosen.
+                  Akar pangkat {n} dari hasil perkalian baris menghasilkan nilai Geometric Mean.
                 </FormulaCard>
                 <FormulaCard
                   title="Total Geometric Mean"
@@ -173,7 +173,7 @@ export default function AhpTrace({ result }: { result: AhpResult }) {
                   values={`(${vector(cm.normalizedMatrix[row], ' + ')}) / ${n}`}
                   outcome={precise(weights[row])}
                 >
-                  Column Mean dipertahankan untuk kompatibilitas profil historis.
+                  Nilai bobot diperoleh dari rata-rata baris pada matriks yang telah dinormalisasi per kolom.
                 </FormulaCard>
               </div>
             )}
@@ -249,7 +249,7 @@ export default function AhpTrace({ result }: { result: AhpResult }) {
                 values={`n = ${n}`}
                 outcome={precise(trace.ri)}
               >
-                Mengacu tabel RI Pertemuan 14 AHP (n = 6 → RI = 1,24).
+                Mengacu pada tabel Random Index Saaty untuk {n} kriteria (RI = 1,24).
               </FormulaCard>
               <FormulaCard
                 title="Consistency Ratio (CR)"
@@ -259,7 +259,7 @@ export default function AhpTrace({ result }: { result: AhpResult }) {
               >
                 {result.isValid
                   ? `CR ≤ ${precise(trace.crLimit)}. Pembobotan konsisten dan layak dipertimbangkan untuk aktivasi.`
-                  : `CR > ${precise(trace.crLimit)}. Revisi pasangan perbandingan sebelum profil dapat diaktifkan.`}
+                  : `CR > ${precise(trace.crLimit)}. Perbaiki pasangan perbandingan sebelum profil dapat diaktifkan.`}
               </FormulaCard>
             </div>
           </>
